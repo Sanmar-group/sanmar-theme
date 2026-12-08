@@ -160,11 +160,11 @@
                                    aria-label="{{ product.name }}"
                                    class="swiper-slide magnify-wrapper homeslider__slide {{ image.video_url?'video-entry':'' }}">
                                     {% if loop.first %}
-                                        <img id="{{image.id}}" fetchpriority="high" loading="eager" src="{{ image.url }}"
+                                        <img id="{{image.id}}" fetchpriority="high" loading="eager" width="1000" height="1000" src="{{ image.url }}"
                                              alt="{{ image.alt }}"
                                              class="h-full object-{{ theme.settings.get('slider_background_size') }} w-full {{ image.three_d_image_url ? 'model-poster' : '' }}">
                                     {% else %}
-                                        <img id="{{image.id}}" src="{{ image.url }}"
+                                        <img id="{{image.id}}" src="{{ image.url }}" width="1000" height="1000" decoding="async"
                                              loading="lazy"
                                              alt="{{ image.alt }}"
                                              class="h-full object-{{ theme.settings.get('slider_background_size') }} w-full {{ image.three_d_image_url ? 'model-poster' : '' }}">
@@ -179,13 +179,13 @@
                             {% for image in product.images %}
                                 <div class="slide--one-fourth {{ image.video_url?'video-entry':'' }} {{ image.three_d_image_url?'model-entry':'' }}" data-caption="{{ image.alt }}">
                                     {% if loop.index < 5 %}
-                                        <img src="{{ image.url }}"
-                                             loading="eager"
+                                        <img src="{{ image.url }}" width="160" height="160" decoding="async"
+                                             loading="{{ loop.first ? 'eager' : 'lazy' }}"
                                              class="object-cover w-full h-full bg-gray-100 rounded-md overflow-hidden"
                                              title="{{ image.alt }}"
                                              alt="{{ image.alt }}"/>
                                     {% else %}
-                                        <img src="{{ image.url }}"
+                                        <img src="{{ image.url }}" width="160" height="160" decoding="async"
                                              loading="lazy"
                                              class="object-cover w-full h-full bg-gray-100 rounded-md overflow-hidden"
                                              title="{{ image.alt }}"

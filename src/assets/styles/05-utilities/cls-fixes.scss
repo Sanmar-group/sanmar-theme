@@ -1,0 +1,50 @@
+/*
+ * SAN-16 / SAN-17 — Layout-shift (CLS) fixes.
+ *
+ * PageSpeed (9 Dec 2026) measured CLS 1.23–1.39 on category pages. The main
+ * causes: product-card images with no reserved box, and product lists that
+ * render empty until the web components load, then push the page down.
+ * These rules reserve the final space up front. They change no colours or
+ * layout direction; they only fix box sizes before content arrives.
+ */
+
+/* 1) Product card images: reserve a square box (store images are 1000x1000). */
+.s-product-card-vertical .s-product-card-image {
+  aspect-ratio: 1 / 1;
+  flex: 0 0 auto;
+  overflow: hidden;
+}
+.s-product-card-vertical .s-product-card-image img {
+  width: 100%;
+  height: 100%;
+}
+
+/* 2) Product lists and sliders: hold space until the web component renders. */
+salla-products-list:not(:defined),
+salla-products-list:empty {
+  display: block;
+  min-height: 900px;
+}
+@media (min-width: 768px) {
+  salla-products-list:not(:defined),
+  salla-products-list:empty {
+    min-height: 720px;
+  }
+}
+salla-products-slider:not(:defined),
+salla-products-slider:empty {
+  display: block;
+  min-height: 380px;
+}
+
+/* 3) Product page gallery: keep a square stage before the slider initialises. */
+.details-slider .swiper-slide img,
+[data-testid="store-product-thumbnails"] img {
+  aspect-ratio: 1 / 1;
+}
+
+/* 4) Not-yet-defined Salla components should not collapse to zero height. */
+salla-add-product-button:not(:defined) {
+  display: block;
+  min-height: 44px;
+}
