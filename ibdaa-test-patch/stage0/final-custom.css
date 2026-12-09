@@ -1,0 +1,156 @@
+/* Add custom CSS styles below */
+.loader-init {
+    display: none !important;
+}
+
+
+
+.bar-advertisement+section {
+    margin-top: 0 !important;
+}
+
+.s-block--unique-collection-links .link-item a::after {
+       background: linear-gradient(0deg, #2a6a5f, transparent);
+}
+
+[data-aos^=fade][data-aos^=fade] {
+    opacity: 1 !important;
+    transform: translateZ(0) !important;
+}
+
+
+@media (max-width: 992px) {
+    .s-block--unique-collection-links .main-img {
+        height: 110%;
+    }
+
+    .s-block--unique-collection-links .swiper-wrapper {
+        padding-top: 40px;
+    }
+
+    .s-block--unique-collection-links .unique-links-slider {
+        margin-top: -20px;
+    }
+}
+
+@media (max-width: 450px) {
+  .s-block--group-photos .swiper-slide {
+    width: 100px !important;
+}
+
+.s-block--group-photos img {
+    height: auto;
+}
+}
+
+/* ===== Sanmar storefront patch v8 — theme Ibdaa (TEST) — custom CSS =====
+ * SAN-16 / SAN-17. Test patch only: not applied to the live store.
+ * Paste BELOW the CSS already in the editor (backup/live-custom.css); keep that CSS.
+ * As shipped nothing here changes the store: part B styles only the patch's
+ * own elements (they exist only when their custom.js switch is on), parts A
+ * and C are wrapped in «@media not all», i.e. switched off.
+ * No theme colours, fonts or brand elements change.
+ */
+
+/* ---------- PART B — styles for the patch's own elements (paged grid,
+   service button). These elements exist only when their switch is on. ---------- */
+/* 8) category pages, 24 products per page (custom.js part 6, switch catPaging) */
+.snm-paged { margin-top: 8px; }
+.snm-paged__grid { min-height: 100vh; }
+.snm-paged__grid[aria-busy="true"] { opacity: .55; transition: opacity .15s; }
+.snm-pagination {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
+  gap: 8px; margin: 28px 0 40px;
+}
+.snm-page {
+  min-width: 44px; height: 44px; padding: 0 14px; border-radius: 10px;
+  border: 1px solid #e2e5ea; background: #fff; color: #1f2937;
+  font: inherit; font-size: 15px; cursor: pointer;
+}
+.snm-page:hover { border-color: var(--color-primary, #0f4c81); color: var(--color-primary, #0f4c81); }
+.snm-page.is-active, .snm-page[aria-current="page"] {
+  background: var(--color-primary, #0f4c81); border-color: var(--color-primary, #0f4c81);
+  color: var(--color-primary-reverse, #fff);
+}
+.snm-gap { color: #9ca3af; padding: 0 2px; }
+
+/* 9) one customer-service button (custom.js part 7, switch csButton) */
+#snm-cs { position: fixed; left: 20px; bottom: 20px; z-index: 60; direction: rtl; }
+.snm-cs__fab {
+  width: 56px; height: 56px; border-radius: 50%; border: 0; cursor: pointer;
+  background: var(--color-primary, #0f4c81); color: var(--color-primary-reverse, #fff);
+  box-shadow: 0 6px 18px rgba(0,0,0,.18); font-size: 24px;
+  display: flex; align-items: center; justify-content: center;
+}
+.snm-cs__menu {
+  position: absolute; left: 0; bottom: 68px; min-width: 190px; padding: 6px;
+  background: #fff; border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.16);
+}
+.snm-cs__menu[hidden] { display: none; }
+.snm-cs__menu > * {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px;
+  border: 0; background: none; border-radius: 10px; color: #1f2937;
+  font: inherit; font-size: 15px; text-align: right; cursor: pointer; text-decoration: none;
+}
+.snm-cs__menu > *:hover { background: #f3f4f6; }
+.snm-cs__menu i { font-size: 20px; color: var(--color-primary, #0f4c81); }
+.snm-cs__menu [data-cs="wa"] i { color: #25d366; }
+@media (max-width: 767px) { #snm-cs { left: 14px; bottom: 14px; } .snm-cs__fab { width: 52px; height: 52px; } }
+#snm-cs { transition: bottom .15s ease, opacity .15s ease; }
+#snm-cs.snm-cs--away { opacity: 0; pointer-events: none; }
+#snm-cs.snm-cs--right { left: auto; right: 20px; }
+#snm-cs.snm-cs--right .snm-cs__menu { left: auto; right: 0; }
+@media (max-width: 767px) { #snm-cs.snm-cs--right { right: 14px; } }
+
+/* ---------- PART A — switch «cls»: layout reservations against jumping content.
+   The switch is the first line below: «@media not all» = OFF (as shipped),
+   «@media all» = ON. One word, and every rule of part A is on or off at once,
+   from the very first paint. custom.js reads --snm-cls and runs its part 1
+   (list / buy-box lock) only when this switch is on. ---------- */
+@media not all {
+  :root { --snm-cls: 1; }
+
+  /* 1) keep the footer below the fold while page content renders (cart, lists) */
+  main, #main-content { min-height: 100vh; }
+
+  /* 2) reserve the breadcrumb row (category and product pages) */
+  body.product-index salla-breadcrumb,
+  body.product-single salla-breadcrumb { display: block; min-height: 36px; }
+  @media (min-width: 768px) {
+    body.product-index salla-breadcrumb,
+    body.product-single salla-breadcrumb { min-height: 38px; }
+  }
+
+  /* 3) reserve the sub-category slider on category pages */
+  body.product-index .max-w-slide { min-height: 239px; }
+  @media (min-width: 768px) { body.product-index .max-w-slide { min-height: 304px; } }
+
+  /* 4) desktop header: keep its full height when it pins on scroll */
+  @media (min-width: 1024px) { .ps-header { min-height: 150px; } }
+
+  /* 5) first product list on category pages fills the screen until its cards arrive */
+  .s-products-list-vertical-cards > .sub-categories-grid-page:first-child salla-products-list {
+    display: block; min-height: 100vh;
+  }
+
+  /* 8) search results page: breadcrumb row and the result list (cards arrive late
+     and used to push the footer and reviews up and down by 300+ px) */
+  body[class*="product-index-search"] salla-breadcrumb { display: block; min-height: 36px; }
+  body[class*="product-index-search"] salla-products-list { display: block; min-height: 100vh; }
+
+  /* 7) phone product page: reserve the image gallery (square image + thumbnail row) */
+  @media (max-width: 767px) { body.product-single .g-view { min-height: calc(100vw + 29px); } }
+
+  /* 6) reserve the instalment block (Tabby / Tamara / Madfu) above the buy button */
+  salla-installment:not(.hydrated) { display: block; min-height: 462px; }
+  @media (max-width: 1023px) { salla-installment:not(.hydrated) { min-height: 374px; } }
+}
+
+/* ---------- PART C — switch «navFix»: desktop menu. The dropdown arrow of
+   «أدوات صحية» touched the next item «كهرباء». Same kind of switch:
+   «@media not all» = OFF (as shipped), «@media all» = ON. ---------- */
+@media not all {
+  @media (min-width: 1024px) {
+    li.root-level.has-children { margin-inline-end: 12px; }
+  }
+}
