@@ -1,4 +1,4 @@
-/* ===== Sanmar layout-stability patch v6 — theme Ibdaa (TEST) — custom CSS =====
+/* ===== Sanmar layout-stability patch v7 — theme Ibdaa (TEST) — custom CSS =====
  * SAN-16 / SAN-17. Test patch only: not applied to the live store.
  * Every rule only reserves space that the page fills a moment later, so nothing
  * moves while the shopper reads or taps. No colours, fonts or brand elements change.
@@ -33,3 +33,46 @@ body.product-index .max-w-slide { min-height: 239px; }
 /* 6) reserve the instalment block (Tabby / Tamara / Madfu) above the buy button */
 salla-installment:not(.hydrated) { display: block; min-height: 462px; }
 @media (max-width: 1023px) { salla-installment:not(.hydrated) { min-height: 374px; } }
+
+/* 8) category pages, 24 products per page (custom.js part 6, switch catPaging) */
+.snm-paged { margin-top: 8px; }
+.snm-paged__grid { min-height: 100vh; }
+.snm-paged__grid[aria-busy="true"] { opacity: .55; transition: opacity .15s; }
+.snm-pagination {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
+  gap: 8px; margin: 28px 0 40px;
+}
+.snm-page {
+  min-width: 44px; height: 44px; padding: 0 14px; border-radius: 10px;
+  border: 1px solid #e2e5ea; background: #fff; color: #1f2937;
+  font: inherit; font-size: 15px; cursor: pointer;
+}
+.snm-page:hover { border-color: var(--color-primary, #0f4c81); color: var(--color-primary, #0f4c81); }
+.snm-page.is-active, .snm-page[aria-current="page"] {
+  background: var(--color-primary, #0f4c81); border-color: var(--color-primary, #0f4c81);
+  color: var(--color-primary-reverse, #fff);
+}
+.snm-gap { color: #9ca3af; padding: 0 2px; }
+
+/* 9) one customer-service button (custom.js part 7, switch csButton) */
+#snm-cs { position: fixed; left: 20px; bottom: 20px; z-index: 60; direction: rtl; }
+.snm-cs__fab {
+  width: 56px; height: 56px; border-radius: 50%; border: 0; cursor: pointer;
+  background: var(--color-primary, #0f4c81); color: var(--color-primary-reverse, #fff);
+  box-shadow: 0 6px 18px rgba(0,0,0,.18); font-size: 24px;
+  display: flex; align-items: center; justify-content: center;
+}
+.snm-cs__menu {
+  position: absolute; left: 0; bottom: 68px; min-width: 190px; padding: 6px;
+  background: #fff; border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.16);
+}
+.snm-cs__menu[hidden] { display: none; }
+.snm-cs__menu > * {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px;
+  border: 0; background: none; border-radius: 10px; color: #1f2937;
+  font: inherit; font-size: 15px; text-align: right; cursor: pointer; text-decoration: none;
+}
+.snm-cs__menu > *:hover { background: #f3f4f6; }
+.snm-cs__menu i { font-size: 20px; color: var(--color-primary, #0f4c81); }
+.snm-cs__menu [data-cs="wa"] i { color: #25d366; }
+@media (max-width: 767px) { #snm-cs { left: 14px; bottom: 14px; } .snm-cs__fab { width: 52px; height: 52px; } }
