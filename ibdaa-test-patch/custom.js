@@ -197,7 +197,14 @@
           if (cap >= 0) h.autoLevelCapping = cap;           /* automatic choice stays on below the cap */
           if (auto) { var pp = v.play(); if (pp && pp.catch) pp.catch(function () {}); }
         });
-        h.on(Hls.Events.ERROR, function (ev, d) { if (d.fatal) { h.destroy(); fallback(); } });
+        /* the theme's own video code may reload the element once while the stream
+           starts; hls.js can re-attach after that (twice at most), else use the MP4 */
+        var retries = 0;
+        h.on(Hls.Events.ERROR, function (ev, d) {
+          if (!d.fatal) return;
+          if (d.type === Hls.ErrorTypes.MEDIA_ERROR && retries++ < 2) { h.recoverMediaError(); return; }
+          h.destroy(); fallback();
+        });
         h.loadSource(m3u8);
         h.attachMedia(v);
       }, fallback);
