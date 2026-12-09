@@ -1,9 +1,9 @@
 /* ===== Sanmar storefront patch v8 — theme Ibdaa (TEST) — custom CSS =====
  * SAN-16 / SAN-17. Test patch only: not applied to the live store.
  * Paste BELOW the CSS already in the editor (backup/live-custom.css); keep that CSS.
- * Nothing here changes the store while custom.js has every switch off: part B
- * styles only the patch's own elements, parts A and C apply only under classes
- * that custom.js sets for the switches «cls» and «navFix».
+ * As shipped nothing here changes the store: part B styles only the patch's
+ * own elements (they exist only when their custom.js switch is on), parts A
+ * and C are wrapped in «@media not all», i.e. switched off.
  * No theme colours, fonts or brand elements change.
  */
 
@@ -52,42 +52,50 @@
 .snm-cs__menu [data-cs="wa"] i { color: #25d366; }
 @media (max-width: 767px) { #snm-cs { left: 14px; bottom: 14px; } .snm-cs__fab { width: 52px; height: 52px; } }
 
-/* ---------- PART A — layout reservations against jumping content.
-   Every rule only applies under <html class="snm-cls">, which custom.js adds
-   when the switch «cls» is on: switching «cls» off removes all of them. ---------- */
-/* 1) keep the footer below the fold while page content renders (cart, lists) */
-html.snm-cls main, html.snm-cls #main-content { min-height: 100vh; }
+/* ---------- PART A — switch «cls»: layout reservations against jumping content.
+   The switch is the first line below: «@media not all» = OFF (as shipped),
+   «@media all» = ON. One word, and every rule of part A is on or off at once,
+   from the very first paint. custom.js reads --snm-cls and runs its part 1
+   (list / buy-box lock) only when this switch is on. ---------- */
+@media not all {
+  :root { --snm-cls: 1; }
 
-/* 2) reserve the breadcrumb row (category and product pages) */
-html.snm-cls body.product-index salla-breadcrumb,
-html.snm-cls body.product-single salla-breadcrumb { display: block; min-height: 36px; }
-@media (min-width: 768px) {
-  html.snm-cls body.product-index salla-breadcrumb,
-  html.snm-cls body.product-single salla-breadcrumb { min-height: 38px; }
+  /* 1) keep the footer below the fold while page content renders (cart, lists) */
+  main, #main-content { min-height: 100vh; }
+
+  /* 2) reserve the breadcrumb row (category and product pages) */
+  body.product-index salla-breadcrumb,
+  body.product-single salla-breadcrumb { display: block; min-height: 36px; }
+  @media (min-width: 768px) {
+    body.product-index salla-breadcrumb,
+    body.product-single salla-breadcrumb { min-height: 38px; }
+  }
+
+  /* 3) reserve the sub-category slider on category pages */
+  body.product-index .max-w-slide { min-height: 239px; }
+  @media (min-width: 768px) { body.product-index .max-w-slide { min-height: 304px; } }
+
+  /* 4) desktop header: keep its full height when it pins on scroll */
+  @media (min-width: 1024px) { .ps-header { min-height: 150px; } }
+
+  /* 5) first product list on category pages fills the screen until its cards arrive */
+  .s-products-list-vertical-cards > .sub-categories-grid-page:first-child salla-products-list {
+    display: block; min-height: 100vh;
+  }
+
+  /* 7) phone product page: reserve the image gallery (square image + thumbnail row) */
+  @media (max-width: 767px) { body.product-single .g-view { min-height: calc(100vw + 29px); } }
+
+  /* 6) reserve the instalment block (Tabby / Tamara / Madfu) above the buy button */
+  salla-installment:not(.hydrated) { display: block; min-height: 462px; }
+  @media (max-width: 1023px) { salla-installment:not(.hydrated) { min-height: 374px; } }
 }
 
-/* 3) reserve the sub-category slider on category pages */
-html.snm-cls body.product-index .max-w-slide { min-height: 239px; }
-@media (min-width: 768px) { html.snm-cls body.product-index .max-w-slide { min-height: 304px; } }
-
-/* 4) desktop header: keep its full height when it pins on scroll */
-@media (min-width: 1024px) { html.snm-cls .ps-header { min-height: 150px; } }
-
-/* 5) first product list on category pages fills the screen until its cards arrive */
-html.snm-cls .s-products-list-vertical-cards > .sub-categories-grid-page:first-child salla-products-list {
-  display: block; min-height: 100vh;
-}
-
-/* 7) phone product page: reserve the image gallery (square image + thumbnail row) */
-@media (max-width: 767px) { html.snm-cls body.product-single .g-view { min-height: calc(100vw + 29px); } }
-
-/* 6) reserve the instalment block (Tabby / Tamara / Madfu) above the buy button */
-html.snm-cls salla-installment:not(.hydrated) { display: block; min-height: 462px; }
-@media (max-width: 1023px) { html.snm-cls salla-installment:not(.hydrated) { min-height: 374px; } }
-
-/* ---------- PART C — desktop menu (switch «navFix»): the dropdown arrow of
-   «أدوات صحية» touched the next item «كهرباء». Give items with a dropdown
-   a small gap on the arrow side. ---------- */
-@media (min-width: 1024px) {
-  html.snm-nav li.root-level.has-children { margin-inline-end: 12px; }
+/* ---------- PART C — switch «navFix»: desktop menu. The dropdown arrow of
+   «أدوات صحية» touched the next item «كهرباء». Same kind of switch:
+   «@media not all» = OFF (as shipped), «@media all» = ON. ---------- */
+@media not all {
+  @media (min-width: 1024px) {
+    li.root-level.has-children { margin-inline-end: 12px; }
+  }
 }

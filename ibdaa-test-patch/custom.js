@@ -2,12 +2,16 @@
  * SAN-16 / SAN-17. Not applied to the live store until management approves.
  * Paste BELOW the Metricool tracker already in the editor; keep the tracker.
  *
- * Every part has its own switch in FLAGS. All switches ship OFF. With every
- * switch off the script stops on its first lines: no listener, observer, timer,
- * class or element is added, so the store behaves exactly as before.
- *  cls         – stop content jumping: product lists keep their height, the buy
- *                box keeps its place, and the CSS part A rules are switched on
- *                (they only apply under <html class="snm-cls">)
+ * Every part has its own switch. All switches ship OFF. With every switch off
+ * the script stops on its first lines: no listener, observer, timer, class or
+ * element is added, so the store behaves exactly as before.
+ * Two switches live in custom.css, because they must act from the first paint
+ * (this file only runs after the page has been read):
+ *  cls         – «@media not all/all» in front of part A: space reservations;
+ *                when on, part 1 below also keeps product lists and the buy box
+ *                from collapsing (it reads --snm-cls set by part A)
+ *  navFix      – «@media not all/all» in front of part C: desktop menu gap
+ * Six switches live in FLAGS below:
  *  atmet       – the AI assistant panel only opens when the shopper asks
  *  lazyVideo   – the lower home video loads only when it comes near the screen
  *  hlsVideo    – the top home video streams at screen size (max 720p) from
@@ -15,8 +19,6 @@
  *  smartSearch – plural / singular / spelling / synonym handling
  *  catPaging   – parent categories: one grid of 24 products with numbered pages
  *  csButton    – one customer-service button (chat, WhatsApp, call, ticket)
- *  navFix      – desktop menu: space between a dropdown arrow and the next item
- *                (CSS under <html class="snm-nav">)
  * Touches no prices, payments, tracking or checkout code.
  * There is no URL or cookie switch: shoppers cannot turn parts on or off.
  */
@@ -25,27 +27,24 @@
   window.__snmPatch = 1;
 
   var FLAGS = {
-    cls: false,
     atmet: false,
     lazyVideo: false,
     hlsVideo: false,
     smartSearch: false,
     catPaging: false,
-    csButton: false,
-    navFix: false
+    csButton: false
   };
   /* test harness only: a page script that runs BEFORE this file may set
      window.SNM_FLAGS; nothing in the store sets it */
   if (window.SNM_FLAGS) Object.keys(FLAGS).forEach(function (k) {
     if (k in window.SNM_FLAGS) FLAGS[k] = !!window.SNM_FLAGS[k];
   });
-  var anyOn = Object.keys(FLAGS).some(function (k) { return FLAGS[k]; });
+  var root = document.documentElement;
+  var clsOn = false;
+  try { clsOn = getComputedStyle(root).getPropertyValue('--snm-cls').trim() === '1'; } catch (e) {}
+  var anyOn = clsOn || Object.keys(FLAGS).some(function (k) { return FLAGS[k]; });
   if (!anyOn) return;                       /* everything off: do nothing at all */
   window.__snmFlags = FLAGS;
-
-  var root = document.documentElement;
-  if (FLAGS.cls) root.classList.add('snm-cls');
-  if (FLAGS.navFix) root.classList.add('snm-nav');
 
   function onReady(fn) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn);
@@ -70,7 +69,7 @@
     return sallaReady;
   }
 
-  /* ---- 1) cls: no-collapse lock for product lists, instalment block, buy box ----
+  /* ---- 1) cls (switch in custom.css): no-collapse lock for product lists, instalment block, buy box ----
      Product lists re-render (autoload / currency / auth events) and collapse to 0
      for a moment, pushing everything below. Keep each one at the tallest height
      it has reached, until the shopper uses a filter, sort or pagination control. */
@@ -117,7 +116,7 @@
     document.addEventListener('change', onChange, true);
     document.addEventListener('click', onClick, true);
   }
-  if (FLAGS.cls) onReady(lockLists);
+  if (clsOn) onReady(lockLists);
 
   /* ---- 2) atmet: the assistant panel opens only when the shopper asks ---- */
   var userTouched = 0;
@@ -139,6 +138,13 @@
   if (FLAGS.atmet) poll(guardAssistant, 500, 60).catch(function () {});
 
   /* ---- 3) lazyVideo / 4) hlsVideo ---- */
+  /* keep a video's box while its source is swapped, so nothing below moves */
+  function holdBox(v) {
+    var r = v.getBoundingClientRect();
+    if (!r.height || v.style.minHeight) return;
+    v.style.minHeight = r.height + 'px';
+    v.addEventListener('loadeddata', function () { v.style.minHeight = ''; }, { once: true });
+  }
   function lazyVideo(v) {
     if (v.dataset.snmLazy) return;
     v.dataset.snmLazy = 1;
@@ -148,7 +154,7 @@
     v.autoplay = false; v.preload = 'none';
     try { v.pause(); } catch (e) {}
     var src = v.getAttribute('src');
-    if (src) { v.dataset.snmSrc = src; v.removeAttribute('src'); try { v.load(); } catch (e) {} }
+    if (src) { holdBox(v); v.dataset.snmSrc = src; v.removeAttribute('src'); try { v.load(); } catch (e) {} }
     var io = new IntersectionObserver(function (es) {
       if (!es[0].isIntersecting) return;
       io.disconnect();
@@ -202,6 +208,7 @@
       v.addEventListener('loadeddata', function () { clearTimeout(t); }, { once: true });
     }
     function attach() {
+      holdBox(v);
       v.removeAttribute('src');
       if (srcEl) srcEl.remove();
       v.muted = true; v.playsInline = true;
