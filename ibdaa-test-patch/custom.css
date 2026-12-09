@@ -76,3 +76,5 @@ salla-installment:not(.hydrated) { display: block; min-height: 462px; }
 .snm-cs__menu i { font-size: 20px; color: var(--color-primary, #0f4c81); }
 .snm-cs__menu [data-cs="wa"] i { color: #25d366; }
 @media (max-width: 767px) { #snm-cs { left: 14px; bottom: 14px; } .snm-cs__fab { width: 52px; height: 52px; } }
+/* while custom.js part 6 swaps the sections for the paged grid, keep the space and hide them */
+html.snm-paging .sub-categories-grid-page { display: none; }

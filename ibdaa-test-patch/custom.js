@@ -355,22 +355,51 @@
      at the top stay. Cards are the theme's own product cards (same buttons,
      same add-to-cart, same tracking). */
   var PER_PAGE = 24;
+  /* take each section out the moment the browser parses it: a section that is
+     not in the page is never upgraded by the theme, so it never loads products */
+  var cp = { first: null, mark: null, count: 0, mo: null };
+  function cpCatch(w) {
+    if (w.__snmSeen) return;
+    w.__snmSeen = 1;
+    if (!cp.first) {
+      cp.first = w;
+      cp.mark = document.createElement('span');
+      cp.mark.id = 'snm-paged-mark';
+      w.parentNode.insertBefore(cp.mark, w);
+    }
+    cp.count++;
+    w.remove();
+  }
+  function cpWatch() {
+    if (!/\/c\d+(?:\/|$)/.test(location.pathname) || !window.MutationObserver) return;
+    document.documentElement.classList.add('snm-paging');
+    cp.mo = new MutationObserver(function (ms) {
+      ms.forEach(function (m) {
+        m.addedNodes.forEach(function (n) {
+          if (n.nodeType !== 1) return;
+          if (n.classList.contains('sub-categories-grid-page')) cpCatch(n);
+          else if (n.querySelectorAll) n.querySelectorAll('.sub-categories-grid-page').forEach(cpCatch);
+        });
+      });
+    });
+    cp.mo.observe(document.documentElement, { childList: true, subtree: true });
+  }
   function catPaging() {
-    var wraps = document.querySelectorAll('.sub-categories-grid-page');
+    if (cp.mo) { cp.mo.disconnect(); cp.mo = null; }
+    document.querySelectorAll('.sub-categories-grid-page').forEach(cpCatch); /* script ran late */
+    document.documentElement.classList.remove('snm-paging');
     var m = location.pathname.match(/\/c(\d+)(?:\/|$)/);
-    if (wraps.length < 2 || !m) return;
+    if (!cp.count || !m) return;
     var catId = +m[1], key = 'snmCur:' + catId;
-    var firstList = wraps[0].querySelector('salla-products-list');
+    var firstList = cp.first.querySelector('salla-products-list');
     var cardTag = firstList && firstList.getAttribute('product-card-component');
     var listClass = firstList ? firstList.className.replace(/\bhydrated\b/g, '').trim() : 's-products-list';
     var box = document.createElement('section');
     box.id = 'snm-paged';
     box.className = 'snm-paged';
     box.innerHTML = '<div class="snm-paged__grid"></div><nav class="snm-pagination" aria-label="صفحات المنتجات"></nav>';
-    var parent = wraps[0].parentNode;
-    parent.insertBefore(box, wraps[0]);
-    /* drop the 13 section lists completely, so their remaining cards and images are never built */
-    Array.prototype.forEach.call(wraps, function (w) { w.remove(); });
+    cp.mark.parentNode.replaceChild(box, cp.mark);
+    cp.first = null;                                   /* the sections are gone for good */
     var shown = false;
     function giveBack() {                              /* loading failed: the store's own endless list */
       if (shown) return;
@@ -460,7 +489,7 @@
     show(pageFromUrl(), false);
   }
   /* runs as soon as the page HTML is parsed, before the 13 lists start loading */
-  if (FLAGS.catPaging) onReady(catPaging);
+  if (FLAGS.catPaging) { cpWatch(); onReady(catPaging); }
 
   /* ---- 7) one customer-service button ----
      Today: the Atmet launcher (bottom-left) plus its greeting bubble that sits
