@@ -51,7 +51,8 @@
 .snm-cs__menu i { font-size: 20px; color: var(--color-primary, #0f4c81); }
 .snm-cs__menu [data-cs="wa"] i { color: #25d366; }
 @media (max-width: 767px) { #snm-cs { left: 14px; bottom: 14px; } .snm-cs__fab { width: 52px; height: 52px; } }
-#snm-cs { transition: bottom .15s ease; }
+#snm-cs { transition: bottom .15s ease, opacity .15s ease; }
+#snm-cs.snm-cs--away { opacity: 0; pointer-events: none; }
 #snm-cs.snm-cs--right { left: auto; right: 20px; }
 #snm-cs.snm-cs--right .snm-cs__menu { left: auto; right: 0; }
 @media (max-width: 767px) { #snm-cs.snm-cs--right { right: 14px; } }

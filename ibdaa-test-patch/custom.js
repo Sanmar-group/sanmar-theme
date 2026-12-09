@@ -645,14 +645,21 @@
       var L = right ? vw - side - size : side, T = vh - bottom - size;
       return ctl.filter(function (r) { return !(r.right < L - 6 || r.left > L + size + 6 || r.bottom < T - 6 || r.top > T + size + 6); });
     }
-    var right = false, bottom = base;
-    if (hits(false, base).length) {
-      if (!hits(true, base).length) right = true;        /* the other corner is free */
-      else {                                             /* both covered: rise above them */
-        var hi = Math.min.apply(null, hits(false, base).map(function (r) { return r.top; }));
-        bottom = Math.min(vh * 0.6, vh - hi + 8);
+    /* try the usual corner, then the other one; in each, move up past any buy
+       button in the way (a few steps). If no spot is free, step aside until the
+       next scroll: a buy button is never covered. */
+    var pick = null;
+    [false, true].some(function (r) {
+      var b = base;
+      for (var i = 0; i < 6 && b < vh * 0.7; i++) {
+        var h = hits(r, b);
+        if (!h.length) { pick = { right: r, bottom: b }; return true; }
+        b = vh - Math.min.apply(null, h.map(function (x) { return x.top; })) + 8;
       }
-    }
+      return false;
+    });
+    var right = pick ? pick.right : false, bottom = pick ? pick.bottom : base;
+    cs.w.classList.toggle('snm-cs--away', !pick);
     cs.w.classList.toggle('snm-cs--right', right);
     cs.w.style.bottom = bottom + 'px';
   }
@@ -692,7 +699,7 @@
     function later() { clearTimeout(idle); idle = setTimeout(csLift, 120); }
     window.addEventListener('scroll', later, { passive: true });
     window.addEventListener('resize', later);
-    setInterval(csLift, 1000);                            /* bars that appear without a scroll */
+    setInterval(csLift, 1000);                            /* bars or cards that move without a scroll */
     csLift();
     return true;
   }
