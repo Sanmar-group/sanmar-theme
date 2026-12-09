@@ -114,8 +114,8 @@
     var io = new IntersectionObserver(function (es) {
       if (!es[0].isIntersecting) return;
       io.disconnect();
-      if (v.__snmLoad) v.__snmLoad();
-      else if (v.dataset.snmSrc) { v.setAttribute('src', v.dataset.snmSrc); }
+      if (v.__snmLoad) { v.__snmLoad(); return; }       /* part 4 takes over (no v.load(): it would cut the stream) */
+      if (v.dataset.snmSrc) { v.setAttribute('src', v.dataset.snmSrc); }
       v.preload = 'auto';
       if (wasAuto) { v.autoplay = true; v.muted = true; try { v.load(); v.play(); } catch (e) {} }
     }, { rootMargin: '400px 0px' });
@@ -179,14 +179,22 @@
       }
       loadHls().then(function (Hls) {
         if (!Hls.isSupported()) return v.canPlayType('application/vnd.apple.mpegurl') ? native() : fallback();
-        var h = new Hls({ capLevelToPlayerSize: true, maxBufferLength: 12, maxMaxBufferLength: 20 });
+        var h = new Hls({ capLevelToPlayerSize: false, maxBufferLength: 12, maxMaxBufferLength: 20 });
         v.__snmHls = h;
         v.__snmBytes = 0;
         h.on(Hls.Events.FRAG_LOADED, function (ev, d) { v.__snmBytes += (d.frag && d.frag.stats && d.frag.stats.total) || 0; });
         h.on(Hls.Events.MANIFEST_PARSED, function (ev, d) {
-          var cap = -1;
-          d.levels.forEach(function (l, i) { if (l.height <= 720 && (cap < 0 || l.height >= d.levels[cap].height)) cap = i; });
-          if (cap >= 0) h.autoLevelCapping = cap;
+          /* smallest version that is at least as tall as the player on screen
+             (×2 at most for sharp screens), never above 720p */
+          var need = Math.min(720, Math.ceil((v.getBoundingClientRect().height || 360) * Math.min(window.devicePixelRatio || 1, 2)));
+          var cap = -1, top = -1;
+          d.levels.forEach(function (l, i) {
+            if (l.height > 720) return;
+            if (top < 0 || l.height > d.levels[top].height) top = i;
+            if (l.height >= need && (cap < 0 || l.height < d.levels[cap].height)) cap = i;
+          });
+          if (cap < 0) cap = top;
+          if (cap >= 0) { h.autoLevelCapping = cap; h.nextLevel = cap; }
           if (auto) { var pp = v.play(); if (pp && pp.catch) pp.catch(function () {}); }
         });
         h.on(Hls.Events.ERROR, function (ev, d) { if (d.fatal) { h.destroy(); fallback(); } });
