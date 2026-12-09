@@ -293,7 +293,56 @@
     };
     return true;
   }
+  /* the search results page (/ar/search?q=…) asks the API with window.fetch,
+     not through salla.product.api, so the same rewrite is done there */
+  function patchFetch() {
+    if (!window.fetch || window.fetch.__snm) return;
+    var oFetch = window.fetch;
+    var wrapped = function (input, init) {
+      var url = typeof input === 'string' ? input : (input && input.url);
+      var u;
+      try { u = url && url.indexOf('/store/v1/products') >= 0 ? new URL(url, location.href) : null; } catch (e) { u = null; }
+      var q0 = u && u.searchParams.get('source') === 'search' ? (u.searchParams.get('source_value') || '').trim() : '';
+      if (!q0) return oFetch.apply(this, arguments);
+      var forms = canonForms(q0), qc = forms[0];
+      var sorted = u.searchParams.get('sort') || u.searchParams.get('sort_by') || u.searchParams.get('sortBy');
+      function call(q) {
+        var x = new URL(u.toString());
+        x.searchParams.set('source_value', q);
+        return oFetch(typeof input === 'string' ? x.toString() : new Request(x.toString(), input), init);
+      }
+      if (u.searchParams.get('cursor')) return call(qc);
+      var qs = forms.slice();
+      if (qs.indexOf(q0) < 0) qs.push(q0);
+      var self = this, args = arguments;
+      return Promise.all(qs.slice(0, 4).map(function (q) {
+        return call(q).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+      })).then(function (js) {
+        var main = js[0];
+        if (!main || !main.data) return oFetch.apply(self, args);
+        var seen = {}, all = [];
+        js.forEach(function (j) { ((j && j.data) || []).forEach(function (p) { if (!seen[p.id]) { seen[p.id] = 1; all.push(p); } }); });
+        function reply(obj) {
+          return new Response(JSON.stringify(obj), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        if (all.length) { main.data = sorted ? all : rank(all, qc); return reply(main); }
+        var vs = variants(qc), k = 0;
+        function next() {
+          if (k >= vs.length) return reply(main);
+          var v = vs[k++];
+          return call(v).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+            if (j && j.data && j.data.length) { if (!sorted) j.data = rank(j.data, v); return reply(j); }
+            return next();
+          }, next);
+        }
+        return next();
+      });
+    };
+    wrapped.__snm = 1;
+    window.fetch = wrapped;
+  }
   if (FLAGS.smartSearch) {
+    patchFetch();
     var st = 0, si = setInterval(function () { if (patchSearch() || ++st > 80) clearInterval(si); }, 100);
   }
 
