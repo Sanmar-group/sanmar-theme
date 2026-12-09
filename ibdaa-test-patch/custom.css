@@ -88,6 +88,11 @@
     display: block; min-height: 100vh;
   }
 
+  /* 8) search results page: breadcrumb row and the result list (cards arrive late
+     and used to push the footer and reviews up and down by 300+ px) */
+  body[class*="product-index-search"] salla-breadcrumb { display: block; min-height: 36px; }
+  body[class*="product-index-search"] salla-products-list { display: block; min-height: 100vh; }
+
   /* 7) phone product page: reserve the image gallery (square image + thumbnail row) */
   @media (max-width: 767px) { body.product-single .g-view { min-height: calc(100vw + 29px); } }
 
