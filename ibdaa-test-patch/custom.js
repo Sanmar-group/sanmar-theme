@@ -363,12 +363,18 @@
     w.__snmSeen = 1;
     if (!cp.first) {
       cp.first = w;
-      cp.mark = document.createElement('span');
-      cp.mark.id = 'snm-paged-mark';
+      cp.mark = makeBox();                               /* reserves the space from the first paint */
       w.parentNode.insertBefore(cp.mark, w);
     }
     cp.count++;
     w.remove();
+  }
+  function makeBox() {
+    var box = document.createElement('section');
+    box.id = 'snm-paged';
+    box.className = 'snm-paged';
+    box.innerHTML = '<div class="snm-paged__grid" aria-busy="true"></div><nav class="snm-pagination" aria-label="صفحات المنتجات"></nav>';
+    return box;
   }
   function cpWatch() {
     if (!/\/c\d+(?:\/|$)/.test(location.pathname) || !window.MutationObserver) return;
@@ -394,11 +400,7 @@
     var firstList = cp.first.querySelector('salla-products-list');
     var cardTag = firstList && firstList.getAttribute('product-card-component');
     var listClass = firstList ? firstList.className.replace(/\bhydrated\b/g, '').trim() : 's-products-list';
-    var box = document.createElement('section');
-    box.id = 'snm-paged';
-    box.className = 'snm-paged';
-    box.innerHTML = '<div class="snm-paged__grid"></div><nav class="snm-pagination" aria-label="صفحات المنتجات"></nav>';
-    cp.mark.parentNode.replaceChild(box, cp.mark);
+    var box = cp.mark;
     cp.first = null;                                   /* the sections are gone for good */
     var shown = false;
     function giveBack() {                              /* loading failed: the store's own endless list */
