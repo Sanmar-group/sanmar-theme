@@ -49,8 +49,9 @@
   "thank_you_title": ""
  },
  "custom_code_TEST": {
-  "css": "live-custom.css (44 lines, full)",
-  "js": "live-custom.js (Metricool tracker; address partly cut off — copy in step 0)"
+  "css": "live-custom.css — exact copy (821 characters, 44 lines), checked character by character against the editor on 9 Dec 2026",
+  "js": "live-custom.js — exact copy (312 characters, 11 lines: Metricool tracker), checked character by character against the editor on 9 Dec 2026",
+  "how_loaded_on_the_store": "custom CSS: <style> in <head>; custom JS: deferred file at the end of <body> (cdn.assets.salla.network/themes/customization/1983503879/959852531/2140861062.js)"
  },
  "home_videos": {
   "2024320700 «سنمار .. خيارك الأول في عالم البناء»": "https://video.gumlet.io/66792412aaeb95eff3f23a06/6824b6906f9deac57ec074de/download.mp4",
