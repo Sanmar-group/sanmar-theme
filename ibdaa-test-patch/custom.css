@@ -1,39 +1,13 @@
-/* ===== Sanmar layout-stability patch v7 — theme Ibdaa (TEST) — custom CSS =====
+/* ===== Sanmar storefront patch v7 — theme Ibdaa (TEST) — custom CSS =====
  * SAN-16 / SAN-17. Test patch only: not applied to the live store.
- * Every rule only reserves space that the page fills a moment later, so nothing
- * moves while the shopper reads or taps. No colours, fonts or brand elements change.
+ * Paste BELOW the CSS already in the editor (backup/live-custom.css); keep that CSS.
+ * Part B styles only the patch's own elements; part A reserves space that the page
+ * fills a moment later. No theme colours, fonts or brand elements change.
  */
 
-/* 1) keep the footer below the fold while page content renders (cart, lists) */
-main, #main-content { min-height: 100vh; }
-
-/* 2) reserve the breadcrumb row (category and product pages) */
-body.product-index salla-breadcrumb,
-body.product-single salla-breadcrumb { display: block; min-height: 36px; }
-@media (min-width: 768px) {
-  body.product-index salla-breadcrumb,
-  body.product-single salla-breadcrumb { min-height: 38px; }
-}
-
-/* 3) reserve the sub-category slider on category pages */
-body.product-index .max-w-slide { min-height: 239px; }
-@media (min-width: 768px) { body.product-index .max-w-slide { min-height: 304px; } }
-
-/* 4) desktop header: keep its full height when it pins on scroll */
-@media (min-width: 1024px) { .ps-header { min-height: 150px; } }
-
-/* 5) first product list on category pages fills the screen until its cards arrive */
-.s-products-list-vertical-cards > .sub-categories-grid-page:first-child salla-products-list {
-  display: block; min-height: 100vh;
-}
-
-/* 7) phone product page: reserve the image gallery (square image + thumbnail row) */
-@media (max-width: 767px) { body.product-single .g-view { min-height: calc(100vw + 29px); } }
-
-/* 6) reserve the instalment block (Tabby / Tamara / Madfu) above the buy button */
-salla-installment:not(.hydrated) { display: block; min-height: 462px; }
-@media (max-width: 1023px) { salla-installment:not(.hydrated) { min-height: 374px; } }
-
+/* ---------- PART B — styles for the patch's own elements (paged grid,
+   service button). They style nothing of the theme, so they are pasted in
+   stage 0 together with custom.js. ---------- */
 /* 8) category pages, 24 products per page (custom.js part 6, switch catPaging) */
 .snm-paged { margin-top: 8px; }
 .snm-paged__grid { min-height: 100vh; }
@@ -78,3 +52,36 @@ salla-installment:not(.hydrated) { display: block; min-height: 462px; }
 @media (max-width: 767px) { #snm-cs { left: 14px; bottom: 14px; } .snm-cs__fab { width: 52px; height: 52px; } }
 /* while custom.js part 6 swaps the sections for the paged grid, keep the space and hide them */
 html.snm-paging .sub-categories-grid-page { display: none; }
+
+/* ---------- PART A — layout reservations against jumping content (stage 1,
+   together with the switch «cls» in custom.js). ---------- */
+/* 1) keep the footer below the fold while page content renders (cart, lists) */
+main, #main-content { min-height: 100vh; }
+
+/* 2) reserve the breadcrumb row (category and product pages) */
+body.product-index salla-breadcrumb,
+body.product-single salla-breadcrumb { display: block; min-height: 36px; }
+@media (min-width: 768px) {
+  body.product-index salla-breadcrumb,
+  body.product-single salla-breadcrumb { min-height: 38px; }
+}
+
+/* 3) reserve the sub-category slider on category pages */
+body.product-index .max-w-slide { min-height: 239px; }
+@media (min-width: 768px) { body.product-index .max-w-slide { min-height: 304px; } }
+
+/* 4) desktop header: keep its full height when it pins on scroll */
+@media (min-width: 1024px) { .ps-header { min-height: 150px; } }
+
+/* 5) first product list on category pages fills the screen until its cards arrive */
+.s-products-list-vertical-cards > .sub-categories-grid-page:first-child salla-products-list {
+  display: block; min-height: 100vh;
+}
+
+/* 7) phone product page: reserve the image gallery (square image + thumbnail row) */
+@media (max-width: 767px) { body.product-single .g-view { min-height: calc(100vw + 29px); } }
+
+/* 6) reserve the instalment block (Tabby / Tamara / Madfu) above the buy button */
+salla-installment:not(.hydrated) { display: block; min-height: 462px; }
+@media (max-width: 1023px) { salla-installment:not(.hydrated) { min-height: 374px; } }
+

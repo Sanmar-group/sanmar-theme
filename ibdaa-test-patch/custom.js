@@ -12,22 +12,25 @@
  *                 products with numbered pages instead of 13 lists × autoload
  * 7) csButton   – one customer-service button (chat, WhatsApp, call)
  * Touches no prices, payments, tracking or checkout code.
+ * Paste BELOW the Metricool tracker already in the editor; keep the tracker.
  */
 (function () {
   if (window.__snmPatch) return;
   window.__snmPatch = 1;
 
+  /* Rollout: everything starts switched off. Each stage of the plan (README)
+     changes one «false» to «true» here and saves. */
   var FLAGS = {
-    cls: true,
-    atmet: true,
-    lazyVideo: true,
+    cls: false,
+    atmet: false,
+    lazyVideo: false,
     hlsVideo: false,
     smartSearch: false,
     catPaging: false,
     csButton: false
   };
-  /* testing only: ?snm=smartSearch,catPaging switches parts on for this tab,
-     ?snm=off switches every part off for this tab */
+  /* testing only: ?snm=smartSearch,catPaging switches parts on for this browser
+     tab (shoppers never see it), ?snm=off switches every part off for the tab */
   try {
     var qs = new URLSearchParams(location.search).get('snm');
     if (qs) sessionStorage.setItem('snmFlags', qs);
