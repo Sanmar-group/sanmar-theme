@@ -367,14 +367,22 @@
     box.id = 'snm-paged';
     box.className = 'snm-paged';
     box.innerHTML = '<div class="snm-paged__grid"></div><nav class="snm-pagination" aria-label="صفحات المنتجات"></nav>';
-    var parent = wraps[0].parentNode, held = Array.prototype.slice.call(wraps);
+    var parent = wraps[0].parentNode;
     parent.insertBefore(box, wraps[0]);
-    held.forEach(function (w) { w.remove(); });     /* kept in memory, put back if loading fails */
+    /* drop the 13 section lists completely, so their remaining cards and images are never built */
+    Array.prototype.forEach.call(wraps, function (w) { w.remove(); });
     var shown = false;
-    function giveBack() {
+    function giveBack() {                              /* loading failed: the store's own endless list */
       if (shown) return;
-      held.forEach(function (w) { parent.insertBefore(w, box); });
-      box.remove();
+      shown = true;
+      var el = document.createElement('salla-products-list');
+      el.setAttribute('source', 'categories');
+      el.setAttribute('source-value', String(catId));
+      el.setAttribute('autoload', 'true');
+      if (cardTag) el.setAttribute('product-card-component', cardTag);
+      el.className = listClass;
+      grid.innerHTML = ''; nav.innerHTML = '';
+      grid.appendChild(el);
     }
     var grid = box.firstChild, nav = box.lastChild;
     var cur;
