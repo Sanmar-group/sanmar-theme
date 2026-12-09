@@ -31,3 +31,11 @@ width,page,mode,cls,product_api_calls,cards,page_height_px
 1366,cart,after,0.031,0,0,1540
 1366,cart,before,0.351,0,0,1082
 1366,cart,after,0.031,0,0,1540
+390,search «شطافات»,before,0.513,,0,
+390,search «شطافات»,after,0.002,,15,
+1366,search «شطافات»,before,0.352,,0,
+1366,search «شطافات»,after,0.017,,15,
+390,search «خلاط»,before,0.953,,15,
+390,search «خلاط»,after,0.002,,15,
+1366,search «خلاط»,before,0.842,,15,
+1366,search «خلاط»,after,0.017,,15,

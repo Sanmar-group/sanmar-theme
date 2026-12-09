@@ -1,114 +1,108 @@
-# Sanmar — speed, layout-stability and usability patch for the live theme «إبداع» (version TEST)
+# Sanmar — storefront patch v8 for the live theme «إبداع» (version TEST)
 
-SAN-16 (speed) · SAN-17 (test version) · v7, 9 Dec 2026, prepared by Claude.
-**Status: test patch only. Not applied to the store. Do not paste into the store until ChatGPT's
-review is done and management approves.**
+SAN-16 (speed) · SAN-17 (test version) · v8, 9 Dec 2026, prepared by Claude after ChatGPT's review of v7.
+**Status: not applied to the store. Do not paste into the store before management's final approval.**
 
 ## Why a patch and not a theme copy
 
-The live store runs the marketplace theme «إبداع», version «TEST». Salla does not allow this
-theme's versions to be duplicated (`can_duplicate: false`), and its source code is not ours, so
-there is no separate test version to edit. The only places to change it are the theme's
-**custom CSS** and **custom JS** boxes. This folder holds that CSS and JS, plus a harness that
-injects them into the real pages inside the tester's own browser, so the result can be measured
-and reviewed without touching the store.
+The live store runs the marketplace theme «إبداع», version «TEST». Salla does not allow this theme's
+versions to be duplicated (`can_duplicate: false`) and its source code is not ours, so there is no
+separate test version to edit. The only places to change it are the theme's **custom CSS** and
+**custom JS** boxes. This folder holds that CSS and JS, a harness that injects them into the real pages
+inside the tester's own browser, and the backups.
+
+How Salla loads the two boxes (checked on the live page): custom CSS is a `<style>` in `<head>`, so it
+acts from the first paint; custom JS is a **deferred file at the end of `<body>`**
+(`…/themes/customization/1983503879/959852531/2140861062.js`), so it runs only after the page has been
+read. All v8 tests use this same timing (`harness3.js`); the v6/v7 numbers were measured with the JS in
+`<head>` and were too optimistic for some parts.
 
 | File | What it is |
 | --- | --- |
-| `custom.css` | CSS for the theme's custom-CSS box (part B = stage 0, part A = stage 1) |
-| `custom.js` | JS for the theme's custom-JS box; 7 parts, each with an on/off switch |
-| `harness2.js` | Before/after test with switches, run in the browser console on sanmar.sa (`harness.js` = v6) |
-| `assets/water-heaters-512.png` / `.webp` / `-1024.png` | Category image for «سخانات المياه» |
-| `assets-src/water_heater_icon.py` | Script that draws that image |
+| `custom.css` | For the custom-CSS box, pasted **below** the store's own CSS |
+| `custom.js` | For the custom-JS box, pasted **below** the Metricool tracker |
+| `harness3.js` | Before/after test in the browser console, with the store's timing |
+| `tests/V8_TEST_REPORT.md` | Test report (Arabic) |
+| `tests/cls_store_timing_v8.csv` | Raw layout-shift numbers |
+| `backup/` | Exact copies of the live custom CSS and JS, theme settings, homepage sections |
+| `assets/water-heaters-512.png` | Category image for «سخانات المياه» (dashboard upload, separate approval) |
 | `video/compress_720p.sh` | 720p re-encode of the two home videos (needs the original files) |
-| `backup/` | Copy of the live custom CSS / JS, theme settings, homepage sections, video links (9 Dec 2026) |
-| `screens/` | Screenshots from the live pages and from the patched pages |
+| `screens/` | Screenshots |
 
-## What the patch changes
+## Switches — everything ships OFF
 
-Nothing visual: no colours, fonts, logos, layouts, prices, payment methods, tracking pixels or
-checkout steps. Each rule reserves space that the page fills a moment later, so content stops
-jumping.
-
-| # | Problem found on the live pages | Fix |
-| --- | --- | --- |
-| 1 | Cart and other short pages: footer flashes up, then jumps down when the cart loads | `main { min-height: 100vh }` |
-| 2 | Category / product: breadcrumb appears late and pushes the page down 26–38 px | Reserve its height |
-| 3 | Category: sub-category slider grows after load | Reserve its height (239 px phone, 304 px desktop) |
-| 4 | Desktop: header shrinks from 150 to 80 px when it pins on scroll, so the whole page jumps up 70 px on every scroll | Keep the header box at 150 px |
-| 5 | Category: product lists render empty, then fill and push the rest of the page | First list fills the screen until its cards arrive; JS keeps every list from collapsing when it re-renders |
-| 6 | Product: Tabby / Tamara / Madfu block loads late (374–462 px) and pushes the buy button down | Reserve its height |
-| 7 | Phone product page: the image gallery grows by ~190 px after load | Reserve a square image + thumbnail row |
-| 8 | Product: the buy box turns into a sticky bar on scroll and leaves the page flow, so the content below jumps up ~270 px | JS keeps the buy box's space |
-| 9 | The Atmet AI assistant panel can open by itself over the add-to-cart button | JS closes it unless the shopper tapped the launcher (shopper can still open and close it) |
-| 10 | Home: two section videos (1920 px MP4, 5.5 MB and 4.6 MB) autoplay and download even far below the fold | JS holds the lower video until it is near the screen |
-
-## New in v7 (9 Dec 2026)
-
-Each part has its own switch at the top of `custom.js` (`FLAGS`). All switches ship **off**; each
-stage of the rollout turns one on. A tester can try a part on the live site in his own browser
-tab only with `?snm=<part>` (for example `https://sanmar.sa/ar?snm=smartSearch`), and
-`?snm=off` turns everything off for that tab. Shoppers never see a part until its switch is on.
-
-| Switch | What it does | Test result (in the browser, patch injected) |
-| --- | --- | --- |
-| `cls` | v6 layout reservations (parts 1, 5–8 of the table below) | see CLS table below |
-| `atmet` | assistant panel opens only when the shopper asks | auto-open closed; tap open stays |
-| `lazyVideo` | lower home video loads only near the screen | 0 s buffered at load |
-| `hlsVideo` | top home video streams at screen size, max 720p, from Gumlet's own versions; MP4 kept as fallback | phone: 360p, **1.0 MB** for 26 s (MP4: 5.75 MB); desktop: 720p, **2.8 MB** (MP4 1080p: 5.75 MB) |
-| `smartSearch` | plural / singular / spelling / synonym rewrite + name-first ordering, in the suggestion box and on the results page | «شطافات» 0 → 15, «احواض» 0 → 29, «مرحاض» 0 → 15, «شنيور» 0 → 9, «اقفال» 0 → 15; «سخان» now starts with the water heaters instead of «مسمار سخان» |
-| `catPaging` | parent categories: one grid of 24 products with numbered pages instead of 13 auto-loading section lists | «أدوات صحية»: 169 cards → 24, page 37,500 px → 6,600 px (phone), product API calls 13 → 2, CLS phone 0.96 → 0, desktop 0.68–1.12 → 0.017; pages 1→2→3 and the back button work; `?page=N` links work |
-| `csButton` | one customer-service button: live chat (Atmet), WhatsApp, call, support ticket (Salla «?») | 4 entries; Atmet bubble and «?» button hidden; chat opens and closes; ticket opens Salla's sign-in |
-
-Notes:
-* The «الأفياش ومنافذ الشحن» video is not streamed: its Gumlet versions are not smaller than its
-  4.6 MB file (720p = 3.95 MB, and the stream carries a sound track). It stays lazy-loaded.
-* `catPaging` must run while the page is still being read by the browser. If Salla places the
-  custom JS at the end of the page, the 13 lists may already have started loading; the part still
-  works (24 cards, numbered pages) but the first load is not lighter and CLS on phones was 0.56 in
-  that case. Stage 5 checks this on the live site (`productApiCalls` should be 2).
-* The category order is the store's own order for the parent category. The API pages by cursor,
-  so the page numbers grow as the shopper moves forward (1 2 3 … التالي); a page link `?page=7`
-  walks there in the background.
-* Search words come from real searches on the store (`SEARCH_MAP` in `custom.js`). New words can
-  be added in one line each. «ثريا / ثريات» found nothing because the store has no chandeliers.
-
-### Other items prepared
-
-* **«سخانات المياه» image** — `assets/water-heaters-512.png` (transparent, 512 px, same style as
-  the other sub-category icons: coloured disc + 3D object). Mock-up in the real slider:
-  `screens/water-heaters-in-slider-mock.png`. To apply: Products → Categories → «سخانات المياه»
-  → image. (Store change: needs approval.)
-* **720p videos** — `video/compress_720p.sh` (H.264, CRF 23, no sound track, fast start; tested on
-  sample clips). The shell here cannot download from Gumlet, so it needs the two original files.
-  Expected: about 2–2.5 MB and 1.5–2 MB. Alternative with no new files: switch `hlsVideo`.
-* **Backup** — `backup/`: the live custom CSS (44 lines, full), the live custom JS (Metricool
-  tracker; its address is partly cut off on screen, so step 0 copies it again), theme settings,
-  the 24 homepage sections, both video links, menus.
-
-## Results v6 — layout shift (CLS), median of 2 runs each, same browser, same session
-
-Lower is better; Google's "good" threshold is 0.1. Measured with `harness.js` (no scrolling, 5 s after
-load) and a scroll test for the sticky header / buy box.
-
-| Page | Width | Before | After |
+| Switch | Where | Turn on | What it does |
 | --- | --- | --- | --- |
-| Category «أدوات صحية» | phone 390 | 0.96 – 2.39 | **0** |
-| Category «أدوات صحية» | desktop 1366 | 0.68 – 1.97 | **0.017** |
-| Product GY003 | phone 390 | 0.23 | **0.058** |
-| Product GY003 | desktop 1366 | 0.44 | **0.14** |
-| Product GY003, while scrolling | phone 390 | 0.30 | **0.058** |
-| Product GY003, while scrolling | desktop 1366 | 0.41 | **0.15** |
-| Cart | phone 390 | 0.37 | **0.12** |
-| Cart | desktop 1366 | 0.21 – 0.35 | **0.03** |
-| Home | phone 390 | 0.04 | 0.04 (unchanged) |
-| Home | desktop 1366 | 0.017 | 0.017 (unchanged) |
+| `cls` | `custom.css`, part A | change `@media not all {` to `@media all {` (first line of part A) | Space reservations against jumping content (breadcrumb, sub-category slider, desktop header, first category list, search result list, phone gallery, instalment block, page body). `custom.js` reads `--snm-cls` and then also keeps product lists and the buy box from collapsing. |
+| `navFix` | `custom.css`, part C | same, first line of part C | 12 px gap after desktop menu items that have a dropdown arrow |
+| `atmet` | `custom.js`, `FLAGS` | `false` → `true` | The AI assistant panel opens only when the shopper asks |
+| `lazyVideo` | `FLAGS` | | Lower home video loads only near the screen |
+| `hlsVideo` | `FLAGS` | | Top home video streams at screen size, max 720p, from Gumlet's own versions; MP4 fallback |
+| `smartSearch` | `FLAGS` | | Plural / spelling / synonym words in the suggestion box and on the results page |
+| `catPaging` | `FLAGS` | | Parent categories: 24 products per page with numbered pages |
+| `csButton` | `FLAGS` | | One customer-service button: chat, WhatsApp, call, ticket |
 
-Home page, phone: the lower video no longer downloads at load (0 s buffered instead of 9 s); it
-starts when scrolled to.
+Why two switches are in the CSS: a class set by `custom.js` arrives after the first paint (the JS is
+deferred), and adding the reservations late made pages jump more, not less (product page, desktop:
+0.85 instead of 0.18). A one-word media switch acts from the first paint and still turns every rule of
+the part on or off at once.
 
-Assistant panel test: opened by script → closed by the patch within 1.5 s; opened by a tap on the
-launcher → stays open; tapped again → closes.
+With every switch off: no listener, observer, timer, class or element is added (measured: 0), the
+store's pages are exactly as today. There is **no URL, cookie or storage switch**; shoppers cannot turn
+anything on. `window.SNM_FLAGS` is read only if a script sets it before `custom.js` (the test harness).
+
+## Changes from v7 (ChatGPT review)
+
+1. All layout CSS behind the `cls` switch (part A), menu CSS behind `navFix` (part C); part B only
+   styles the patch's own elements.
+2. Nothing runs when everything is off (first lines of `custom.js`); part 1's listeners are removed
+   again when it unlocks.
+3. The `?snm=` switch and its sessionStorage are removed.
+4. Category paging: at most 50 pages; one request at a time (extra clicks wait, the last one wins);
+   pages already seen are not asked again; an old saved cursor that fails starts over once;
+   `?page=99` shows the last page and corrects the address; the original 13 sections are kept and put
+   back exactly (with their own «load more» setting) if the first page cannot be loaded; the kept
+   sections stop loading while they are out of the page (they did 12 extra requests in v7).
+5. Search: no global `window.fetch` wrapper any more. Suggestion box: through `salla.product.api.fetch`
+   (first page of a plain search only; merged without duplicates). Results page: the word in the
+   address is replaced before the list asks (or the list is asked again once, height held), so
+   sorting, filters and paging stay the store's own. Results page keeps the store's order.
+6. Video: 12 s watchdog, MP4 fallback for every failure, the video box keeps its height during the
+   swap. Tested in Chrome (normal, no hls.js support, manifest 404, no MSE, segment 404).
+   Safari was not available here: on iPhone without MSE it uses Safari's own HLS, otherwise hls.js.
+7. Service button: moves above bottom bars, then away from any buy button (other corner, or up past
+   it); if no spot is free it steps aside until the next scroll. Tested on 7 page types × 2 widths.
+8. Backup: live CSS (821 characters) and JS (312 characters) copied exactly and checked character by
+   character against the editors. Metricool and all other tracking requests unchanged.
+9. Desktop menu arrow: `navFix`.
+10. Cart test (patch on, no order): add with options, option change in the cart, quantity, invalid
+    coupon, payment methods shown; cart restored to its original state.
+
+## Rollout plan — one stage at a time, each with its own check and undo
+
+Every stage changes the live store and needs management's go-ahead. Undo for a stage = put its switch
+back (seconds). Undo for everything = paste `backup/live-custom.css` and `backup/live-custom.js` back
+into the two boxes, replacing everything.
+
+| Stage | Change | Check before going on |
+| --- | --- | --- |
+| 0 | Paste `custom.css` below the store's CSS and `custom.js` below the Metricool tracker. All switches off. | Pages look and work as before; no console errors; GA4 / Ads / TikTok / Snap / Pinterest / Metricool requests fire. |
+| 1 | `cls`: `@media all` in part A | Product, category, cart, search on phone and desktop. PageSpeed 3× per page. |
+| 2 | `navFix` | Desktop menu row. |
+| 3 | `atmet` | The assistant does not open by itself; opens and closes on tap. |
+| 4 | `lazyVideo`, then `hlsVideo` | Videos on iPhone Safari, Android Chrome, desktop. |
+| 5 | `smartSearch` | 10 words (شطافات، احواض، مرحاض، شنيور، اقفال، افياش، مفكات، بلاعة، حنفية، خلاطات), sort on the results page. |
+| 6 | `catPaging` | «أدوات صحية», «كهرباء»: 24 cards, pages, back button, `?page=2`; add to cart from a card. |
+| 7 | `csButton` | Four entries; buy buttons never covered at rest. |
+| 8 | «سخانات المياه» image (dashboard) | Slider on phone and desktop. |
+
+Wait at least one day of real traffic between stages.
+
+## How to test (no store change)
+
+1. Open `https://sanmar.sa/ar/cart`, DevTools → Console, paste `harness3.js`.
+2. `await snmSetup('<commit>')`, then `await snmOpen('/ar/<page>', 390, {cls:true, catPaging:true})`
+   (`null` = the page as it is today), `await snmMetrics()`, `snmHooks()`.
 
 ## PageSpeed Insights baseline (live store, 9 Dec 2026, 03:19–03:26 Riyadh)
 
@@ -121,49 +115,4 @@ launcher → stays open; tapped again → closes.
 | Product | phone | 42 | 6.4 s | 910 ms | 0.092 | 5.4 MB |
 | Product | desktop | 61 | 0.6 s | 270 ms | 0.642 | — |
 
-Field data (real visitors, 28 days): CLS 0.32 phone / 0.44 desktop. Items 4 and 8 above happen on
-every scroll, which matches the high field CLS.
-
-The PSI "after" run needs the patch to be live, so it can only be taken after approval (see below).
-
-## Items from the v6 review and where they stand in v7
-
-1. **Category page with 13–15 sub-category lists** — the theme has no setting for it (checked:
-   `theme_settings_list` of TEST has none). Handled by `catPaging` (24 per page).
-2. **Home videos** — `hlsVideo` for the top video; `video/compress_720p.sh` for MP4 copies.
-3. **Floating buttons** (Atmet bottom-left, Salla «?» bottom-right) — `csButton`.
-4. **Missing «سخانات المياه» image** — `assets/water-heaters-512.png`, to upload in the dashboard.
-5. **Search** — `smartSearch`. A store-side complement (no code): add the plural / spoken forms
-   to product names or keywords where it reads naturally; not done (no product changes allowed).
-6. Header navigation on desktop: the dropdown arrow overlaps the next item («أدوات صحية ⌄كهرباء»)
-   — still open; small, theme-side.
-
-## How to test (no store change)
-
-1. Open `https://sanmar.sa/ar/cart` in Chrome, open DevTools → Console, paste `harness2.js`.
-2. `await snmSetup('<commit>')` loads `custom.js` and `custom.css` of that commit from GitHub.
-3. `await snmOpen('/ar/<page>', 390, {catPaging:true})` opens the page with the chosen parts in a
-   phone-sized frame (`null` instead of the switches = the page as it is today);
-   `await snmMetrics()` gives CLS, product API calls, cards and page height.
-
-## Rollout plan — one part at a time, each with its own check and undo
-
-The «TEST» version is the live version: every stage below changes the live store and needs
-management's go-ahead. Do one stage, check it, wait at least one day of real traffic, then the next.
-Undo for any stage = set its switch back to `false` and save (seconds). Undo for everything =
-remove the pasted block and save; the store's own CSS and the Metricool tracker stay.
-
-| Stage | What changes | Check before going on |
-| --- | --- | --- |
-| 0 | Copy the current CSS and JS text from the editor into `backup/` (full, exact). Paste `custom.js` **below** the Metricool tracker and part B of `custom.css` **below** the store's CSS. All switches off → shoppers see nothing new. | Site loads, no console errors, Metricool / GA4 / TikTok / Snap / Pinterest still fire (Tag Assistant / pixel helpers), add-to-cart and checkout open. Try each part privately with `?snm=…`. |
-| 1 | `cls: true` + paste part A of `custom.css` | Category, product, cart on phone and desktop: nothing overlaps, buy box and header look as before. PSI 3× per page. |
-| 2 | `atmet: true` | Assistant does not pop up by itself; opens and closes when tapped. |
-| 3 | `lazyVideo: true`, then `hlsVideo: true` | Both home videos play on iPhone Safari, Android Chrome, desktop. |
-| 4 | `smartSearch: true` | 10 test words (شطافات، سخان، احواض، مرحاض، شنيور، اقفال، افياش، مفكات، بلاعة، حنفية) give products; results page and suggestion box agree. |
-| 5 | `catPaging: true` | «أدوات صحية» and «كهرباء»: 24 cards, pages 1–3, back button, `?page=2` link; `productApiCalls` = 2 with `harness2.js`; Tabby/Tamara badges and add-to-cart on the cards. |
-| 6 | `csButton: true` | All four entries work on phone and desktop; nothing covers the add-to-cart button. |
-| 7 | Category image «سخانات المياه» (dashboard, not code) | Image shows in the slider on phone and desktop. |
-| 8 | Videos at 720p (only if original files are supplied and `hlsVideo` is not used) | Replace the link in the video section; check quality on a large screen. |
-
-After stage 6: PageSpeed Insights 3× per page (home, category, product, cart) and compare with
-the baseline above; record in SAN-16.
+The PageSpeed "after" run needs the patch on the live store, so it comes after stage 1 and stage 7.
