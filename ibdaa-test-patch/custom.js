@@ -142,6 +142,11 @@
      plays the 1080p original MP4 (5.75 MB / 4.6 MB) on every phone. Stream the
      version that fits the player instead; the original MP4 stays as fallback. */
   var HLS_JS = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.light.min.js';
+  /* only videos whose smaller versions are really smaller: the top video (1080p
+     original, 5.75 MB → 1.0 MB at 360p, 2.9 MB at 720p). The «الأفياش» video is
+     already a light 1920×732 file (4.6 MB) with sound tracks in its stream, so
+     streaming it saved nothing in the test; it keeps the MP4 (and part 3). */
+  var HLS_IDS = ['6824b6906f9deac57ec074de'];
   var hlsLib = null;
   function loadHls() {
     if (!hlsLib) hlsLib = new Promise(function (ok, ko) {
@@ -158,7 +163,8 @@
     if (v.dataset.snmHls) return;
     var srcEl = v.querySelector('source');
     var mp4 = v.dataset.snmSrc || v.getAttribute('src') || (srcEl && srcEl.getAttribute('src')) || '';
-    if (!/^https:\/\/video\.gumlet\.io\/.+\/download\.mp4/.test(mp4)) return;
+    var gm = mp4.match(/^https:\/\/video\.gumlet\.io\/[^/]+\/([^/]+)\/download\.mp4/);
+    if (!gm || HLS_IDS.indexOf(gm[1]) < 0) return;
     v.dataset.snmHls = 1;
     var m3u8 = mp4.replace(/\/download\.mp4.*$/, '/main.m3u8');
     var auto = v.autoplay || v.dataset.snmAuto === '1';
