@@ -1,0 +1,67 @@
+{
+ "taken": "2026-12-09 (Asia/Riyadh)",
+ "store": "sanmar.sa (1983503879)",
+ "theme_versions": [
+  {
+   "id": 2140861062,
+   "name": "TEST",
+   "theme": "ابداع (959852531)",
+   "is_active": true,
+   "is_default": true,
+   "custom_css_enabled": true,
+   "custom_js_enabled": true,
+   "can_duplicate": false
+  },
+  {
+   "id": 849391463,
+   "name": "افتراضي",
+   "theme": "ابداع (959852531)",
+   "is_active": false,
+   "custom_css_enabled": false,
+   "custom_js_enabled": false
+  },
+  {
+   "id": 531888958,
+   "name": "تنسيق بدون عنوان",
+   "theme": "رائد Twig (1298199463)",
+   "is_active": false
+  }
+ ],
+ "theme_settings_TEST": {
+  "arabic_numbers": true,
+  "content_copyright": false,
+  "display_copyright": false,
+  "is_breadcrumbs": true,
+  "is_equal_cart_height": true,
+  "equal_cart_height_type": "contain",
+  "popup_enabled": false,
+  "azalt_alanemeshn": true,
+  "fixed_card_button": false,
+  "show_discount_percentage": false,
+  "body_background": "#ffffff",
+  "center_title": true,
+  "small_container": false,
+  "zoom": 100,
+  "auto_play": true,
+  "is_more_button_enabled": true,
+  "hide_img": false,
+  "center_fixed_product": false,
+  "thank_you_title": ""
+ },
+ "custom_code_TEST": {
+  "css": "live-custom.css (44 lines, full)",
+  "js": "live-custom.js (Metricool tracker; address partly cut off — copy in step 0)"
+ },
+ "home_videos": {
+  "2024320700 «سنمار .. خيارك الأول في عالم البناء»": "https://video.gumlet.io/66792412aaeb95eff3f23a06/6824b6906f9deac57ec074de/download.mp4",
+  "2028194261 «الأفياش ومنافذ الشحن»": "https://video.gumlet.io/66792412aaeb95eff3f23a06/6679250aaaeb95eff3f23f59/download.mp4"
+ },
+ "category_images": {
+  "سخانات المياه (30645614)": "none — theme placeholder shown"
+ },
+ "homepage_sections": "homepage_list_TEST.json (24 sections, order and visibility)",
+ "menus": {
+  "1473353380": "قائمة رأس الصفحة العامة",
+  "566146469": "قائمة ذيل الصفحة العامة"
+ }
+}

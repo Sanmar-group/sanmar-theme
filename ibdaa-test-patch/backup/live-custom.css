@@ -1,0 +1,45 @@
+/* Add custom CSS styles below */
+.loader-init {
+    display: none !important;
+}
+
+
+
+.bar-advertisement+section {
+    margin-top: 0 !important;
+}
+
+.s-block--unique-collection-links .link-item a::after {
+       background: linear-gradient(0deg, #2a6a5f, transparent);
+}
+
+[data-aos^=fade][data-aos^=fade] {
+    opacity: 1 !important;
+    transform: translateZ(0) !important;
+}
+
+
+
+@media (max-width: 992px) {
+    .s-block--unique-collection-links .main-img {
+        height: 110%;
+    }
+
+    .s-block--unique-collection-links .swiper-wrapper {
+        padding-top: 40px;
+    }
+
+    .s-block--unique-collection-links .unique-links-slider {
+        margin-top: -20px;
+    }
+}
+
+@media (max-width: 450px) {
+  .s-block--group-photos .swiper-slide {
+    width: 100px !important;
+}
+
+.s-block--group-photos img {
+    height: auto;
+}
+}

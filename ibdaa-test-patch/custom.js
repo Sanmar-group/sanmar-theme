@@ -524,7 +524,8 @@
      Today: the Atmet launcher (bottom-left) plus its greeting bubble that sits
      over the product price on phones; WhatsApp and phone only in the footer.
      One round button in the same place opens a small menu: live chat (Atmet),
-     WhatsApp and call. The numbers are read from the footer links, so nothing
+     WhatsApp, call and a support ticket (Salla's «?» button, bottom-right, which is
+     hidden but still used). The numbers are read from the footer links, so nothing
      is hard-coded. The greeting bubble is not shown on product, cart and
      checkout pages. */
   var cs = null;
@@ -543,6 +544,21 @@
     b.innerHTML = '<i class="sicon-chat-bubbles" aria-hidden="true"></i><span>محادثة فورية</span>';
     cs.menu.insertBefore(b, cs.menu.firstChild);
     cs.chat = { sr: sr, L: L };
+    return true;
+  }
+  function csTicket() {                                /* Salla «?» ticket button, bottom-right */
+    var host = document.querySelector('ticketing-system');
+    var sr = host && host.shadowRoot;
+    var fab = sr && Array.prototype.find.call(sr.querySelectorAll('button'), function (b) {
+      return getComputedStyle(b).position === 'fixed';
+    });
+    if (!fab || !cs || cs.ticket) return !!(cs && cs.ticket);
+    fab.style.setProperty('display', 'none', 'important'); /* hidden, still clickable from the menu */
+    var b = document.createElement('button');
+    b.type = 'button'; b.dataset.cs = 'ticket';
+    b.innerHTML = '<i class="sicon-help-circle" aria-hidden="true"></i><span>تذكرة دعم</span>';
+    cs.menu.appendChild(b);
+    cs.ticket = fab;
     return true;
   }
   function csButton() {
@@ -574,6 +590,7 @@
         cs.chat.sr.dispatchEvent(new Event('pointerdown'));  /* counts as the shopper's own open for part 2 */
         cs.chat.L.click();
       }
+      if (c.dataset.cs === 'ticket' && cs.ticket) cs.ticket.click();
     });
     /* lift the button above sticky add-to-cart bars on phones */
     function lift() {
@@ -587,7 +604,8 @@
   if (FLAGS.csButton) {
     var cst = 0, csi = setInterval(function () {
       csButton();
-      if (csAtmet() || ++cst > 60) clearInterval(csi);    /* up to 30 s for the assistant */
+      var a = csAtmet(), t = csTicket();
+      if ((a && t) || ++cst > 60) clearInterval(csi);    /* up to 30 s for the late widgets */
     }, 500);
   }
 })();
