@@ -446,12 +446,24 @@
     box.className = 'snm-paged';
     box.innerHTML = '<div class="snm-paged__grid" aria-busy="true"></div><nav class="snm-pagination" aria-label="صفحات المنتجات"></nav>';
     parent.insertBefore(box, held[0]);
-    held.forEach(function (w) { w.remove(); });          /* kept in memory to put back */
+    /* kept in memory to put back on failure. Lists the theme has already started
+       must not keep loading «more» pages while they are out of the page. */
+    var autoAttr = [];
+    held.forEach(function (w) {
+      w.querySelectorAll('salla-products-list').forEach(function (l) {
+        autoAttr.push([l, l.getAttribute('autoload')]);
+        l.setAttribute('autoload', 'false');
+      });
+      w.remove();
+    });
     var grid = box.firstChild, nav = box.lastChild, failed = false;
     function restore() {
       if (failed) return;
       failed = true;
       held.forEach(function (w) { parent.insertBefore(w, box); });
+      autoAttr.forEach(function (a) {
+        if (a[1] === null) a[0].removeAttribute('autoload'); else a[0].setAttribute('autoload', a[1]);
+      });
       box.remove();
       window.removeEventListener('popstate', onPop);
     }
@@ -538,9 +550,10 @@
         }
         grid.removeAttribute('aria-busy');
         renderNav(res.n);
+        var u = new URL(location.href);
+        if (res.n > 1) u.searchParams.set('page', res.n); else u.searchParams.delete('page');
+        if (!push && u.href !== location.href) history.replaceState(history.state, '', u); /* «?page=99» → last page */
         if (push) {
-          var u = new URL(location.href);
-          if (res.n > 1) u.searchParams.set('page', res.n); else u.searchParams.delete('page');
           history.pushState({ snmPage: res.n }, '', u);
           var top = box.getBoundingClientRect().top + window.pageYOffset - 160;
           window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
