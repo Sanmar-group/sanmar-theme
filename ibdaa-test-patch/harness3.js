@@ -22,8 +22,9 @@ window.snmOpen = async function (url, width, flags, wait) {
   f.style.cssText = `position:fixed;top:0;left:0;width:${width}px;height:${width < 600 ? 844 : 900}px;z-index:2147483647;border:2px solid red;background:#fff`;
   document.body.appendChild(f);
   const timing = (flags && flags._timing) || 'defer';
+  const preclass = (flags && flags._preclass) || '';   /* e.g. 'snm-cls': class on <html> from the first paint */
   const fl = flags ? Object.assign({}, flags) : null;
-  if (fl) delete fl._timing;
+  if (fl) { delete fl._timing; delete fl._preclass; }
   const css = fl ? window.__CSS : null;
   const js = fl ? 'window.SNM_FLAGS=' + JSON.stringify(fl) + ';\n' + window.__JS + '\n//# sourceURL=snm-patch.js' : null;
   let done = false;
@@ -48,6 +49,7 @@ window.snmOpen = async function (url, width, flags, wait) {
         const mo = new w.MutationObserver(() => {
           if (d.head && !d.getElementById('__patchcss')) {
             const s = d.createElement('style'); s.id = '__patchcss'; s.textContent = css; d.head.appendChild(s);
+            if (preclass) preclass.split(' ').forEach((c) => d.documentElement.classList.add(c));
             if (timing === 'head') { const sc = d.createElement('script'); sc.textContent = js; d.head.appendChild(sc); }
             mo.disconnect();
           }
