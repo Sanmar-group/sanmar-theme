@@ -527,21 +527,30 @@
      WhatsApp and call. The numbers are read from the footer links, so nothing
      is hard-coded. The greeting bubble is not shown on product, cart and
      checkout pages. */
-  function csButton() {
+  var cs = null;
+  function csAtmet() {                                 /* the assistant loads late: add it when it is there */
     var host = document.getElementById('atmet-assistant');
     var sr = host && host.shadowRoot, L = sr && sr.querySelector('.ats-launcher');
-    var wa = document.querySelector('footer a[href*="wa.me"], footer a[href*="whatsapp"]');
-    var tel = document.querySelector('footer a[href^="tel:"]');
-    if (!L && !wa && !tel) return false;
-    if (document.getElementById('snm-cs')) return true;
-    if (sr && !sr.getElementById('snm-cs-hide')) {
+    if (!L || !cs || cs.chat) return !!(cs && cs.chat);
+    if (!sr.getElementById('snm-cs-hide')) {
       var stl = document.createElement('style');
       stl.id = 'snm-cs-hide';
       stl.textContent = '.ats-launcher,.ats-greet{display:none!important}';
       sr.appendChild(stl);
     }
+    var b = document.createElement('button');
+    b.type = 'button'; b.dataset.cs = 'chat';
+    b.innerHTML = '<i class="sicon-chat-bubbles" aria-hidden="true"></i><span>محادثة فورية</span>';
+    cs.menu.insertBefore(b, cs.menu.firstChild);
+    cs.chat = { sr: sr, L: L };
+    return true;
+  }
+  function csButton() {
+    if (cs) return true;
+    var wa = document.querySelector('footer a[href*="wa.me"], footer a[href*="whatsapp"]');
+    var tel = document.querySelector('footer a[href^="tel:"]');
+    if (!wa && !tel && !document.getElementById('atmet-assistant')) return false;
     var items = [];
-    if (L) items.push('<button type="button" data-cs="chat"><i class="sicon-chat-bubbles" aria-hidden="true"></i><span>محادثة فورية</span></button>');
     if (wa) items.push('<a data-cs="wa" target="_blank" rel="noopener" href="' + wa.getAttribute('href') + '"><i class="sicon-whatsapp" aria-hidden="true"></i><span>واتساب</span></a>');
     if (tel) items.push('<a data-cs="tel" href="' + tel.getAttribute('href') + '"><i class="sicon-phone" aria-hidden="true"></i><span>اتصل بنا</span></a>');
     var w = document.createElement('div');
@@ -549,21 +558,21 @@
     w.innerHTML = '<div class="snm-cs__menu" role="menu" hidden>' + items.join('') + '</div>' +
       '<button type="button" class="snm-cs__fab" aria-expanded="false" aria-label="خدمة العملاء"><i class="sicon-headphones" aria-hidden="true"></i></button>';
     document.body.appendChild(w);
-    var menu = w.firstChild, fab = w.lastChild;
+    cs = { w: w, menu: w.firstChild, fab: w.lastChild, chat: null };
     function toggle(open) {
-      open = open === undefined ? menu.hidden : open;
-      menu.hidden = !open; fab.setAttribute('aria-expanded', open ? 'true' : 'false');
+      open = open === undefined ? cs.menu.hidden : open;
+      cs.menu.hidden = !open; cs.fab.setAttribute('aria-expanded', open ? 'true' : 'false');
       w.classList.toggle('is-open', open);
     }
-    fab.addEventListener('click', function () { toggle(); });
+    cs.fab.addEventListener('click', function () { toggle(); });
     document.addEventListener('click', function (e) { if (!w.contains(e.target)) toggle(false); });
-    menu.addEventListener('click', function (e) {
+    cs.menu.addEventListener('click', function (e) {
       var c = e.target.closest('[data-cs]');
       if (!c) return;
       toggle(false);
-      if (c.dataset.cs === 'chat' && L) {
-        if (sr) sr.dispatchEvent(new Event('pointerdown'));   /* counts as the shopper's own open for part 2 */
-        L.click();
+      if (c.dataset.cs === 'chat' && cs.chat) {
+        cs.chat.sr.dispatchEvent(new Event('pointerdown'));  /* counts as the shopper's own open for part 2 */
+        cs.chat.L.click();
       }
     });
     /* lift the button above sticky add-to-cart bars on phones */
@@ -576,6 +585,9 @@
     return true;
   }
   if (FLAGS.csButton) {
-    var cst = 0, csi = setInterval(function () { if (csButton() || ++cst > 60) clearInterval(csi); }, 500);
+    var cst = 0, csi = setInterval(function () {
+      csButton();
+      if (csAtmet() || ++cst > 60) clearInterval(csi);    /* up to 30 s for the assistant */
+    }, 500);
   }
 })();
