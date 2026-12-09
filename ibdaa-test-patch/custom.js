@@ -367,8 +367,15 @@
     box.id = 'snm-paged';
     box.className = 'snm-paged';
     box.innerHTML = '<div class="snm-paged__grid"></div><nav class="snm-pagination" aria-label="صفحات المنتجات"></nav>';
-    wraps[0].parentNode.insertBefore(box, wraps[0]);
-    Array.prototype.forEach.call(wraps, function (w) { w.remove(); });
+    var parent = wraps[0].parentNode, held = Array.prototype.slice.call(wraps);
+    parent.insertBefore(box, wraps[0]);
+    held.forEach(function (w) { w.remove(); });     /* kept in memory, put back if loading fails */
+    var shown = false;
+    function giveBack() {
+      if (shown) return;
+      held.forEach(function (w) { parent.insertBefore(w, box); });
+      box.remove();
+    }
     var grid = box.firstChild, nav = box.lastChild;
     var cur;
     try { cur = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch (e) {}
@@ -419,6 +426,7 @@
         grid.innerHTML = '';
         grid.appendChild(el);
         grid.removeAttribute('aria-busy');
+        shown = true;
         renderNav(n);
         if (push) {
           var u = new URL(location.href);
@@ -427,7 +435,7 @@
           var top = box.getBoundingClientRect().top + window.pageYOffset - 160;
           window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
         }
-      }, function () { grid.removeAttribute('aria-busy'); });
+      }, function () { grid.removeAttribute('aria-busy'); giveBack(); });
     }
     nav.addEventListener('click', function (e) {
       var b = e.target.closest('[data-page]');
@@ -438,10 +446,11 @@
   }
   if (FLAGS.catPaging) {
     var cpt = 0, cpi = setInterval(function () {
-      if (document.querySelector('.sub-categories-grid-page') && window.salla && salla.product && salla.product.fetch) {
-        clearInterval(cpi); catPaging();
+      if (window.salla && typeof salla.onReady === 'function') {
+        clearInterval(cpi);
+        salla.onReady(function () { onReady(catPaging); });
       } else if (++cpt > 100) clearInterval(cpi);
-    }, 100);
+    }, 50);
   }
 
   /* ---- 7) one customer-service button ----
