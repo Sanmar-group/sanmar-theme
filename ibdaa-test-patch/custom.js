@@ -1,25 +1,29 @@
-/* ===== Sanmar storefront patch v7 — theme Ibdaa (TEST) — custom JS =====
- * SAN-16 / SAN-17. Test patch only: not applied to the live store.
- * Each part has its own switch in FLAGS below, so the parts can be switched on
- * one at a time (staged rollout) and switched off again without removing code.
- * 1) cls        – product lists keep their height while they re-render (no jumps)
- * 2) atmet      – the AI assistant panel only opens when the shopper asks
- * 3) lazyVideo  – home videos load only when they scroll near the screen
- * 4) hlsVideo   – home videos stream at the size of the screen (max 720p) from
- *                 Gumlet's own HLS renditions, original MP4 kept as fallback
- * 5) smartSearch– plural / singular / synonym handling and better result order
- * 6) catPaging  – category pages with sub-category sections: one grid of 24
- *                 products with numbered pages instead of 13 lists × autoload
- * 7) csButton   – one customer-service button (chat, WhatsApp, call)
- * Touches no prices, payments, tracking or checkout code.
+/* ===== Sanmar storefront patch v8 — theme Ibdaa (TEST) — custom JS =====
+ * SAN-16 / SAN-17. Not applied to the live store until management approves.
  * Paste BELOW the Metricool tracker already in the editor; keep the tracker.
+ *
+ * Every part has its own switch in FLAGS. All switches ship OFF. With every
+ * switch off the script stops on its first lines: no listener, observer, timer,
+ * class or element is added, so the store behaves exactly as before.
+ *  cls         – stop content jumping: product lists keep their height, the buy
+ *                box keeps its place, and the CSS part A rules are switched on
+ *                (they only apply under <html class="snm-cls">)
+ *  atmet       – the AI assistant panel only opens when the shopper asks
+ *  lazyVideo   – the lower home video loads only when it comes near the screen
+ *  hlsVideo    – the top home video streams at screen size (max 720p) from
+ *                Gumlet's own versions; the original MP4 is the fallback
+ *  smartSearch – plural / singular / spelling / synonym handling
+ *  catPaging   – parent categories: one grid of 24 products with numbered pages
+ *  csButton    – one customer-service button (chat, WhatsApp, call, ticket)
+ *  navFix      – desktop menu: space between a dropdown arrow and the next item
+ *                (CSS under <html class="snm-nav">)
+ * Touches no prices, payments, tracking or checkout code.
+ * There is no URL or cookie switch: shoppers cannot turn parts on or off.
  */
 (function () {
   if (window.__snmPatch) return;
   window.__snmPatch = 1;
 
-  /* Rollout: everything starts switched off. Each stage of the plan (README)
-     changes one «false» to «true» here and saves. */
   var FLAGS = {
     cls: false,
     atmet: false,
@@ -27,59 +31,95 @@
     hlsVideo: false,
     smartSearch: false,
     catPaging: false,
-    csButton: false
+    csButton: false,
+    navFix: false
   };
-  /* testing only: ?snm=smartSearch,catPaging switches parts on for this browser
-     tab (shoppers never see it), ?snm=off switches every part off for the tab */
-  try {
-    var qs = new URLSearchParams(location.search).get('snm');
-    if (qs) sessionStorage.setItem('snmFlags', qs);
-    var ov = sessionStorage.getItem('snmFlags');
-    if (ov === 'off') Object.keys(FLAGS).forEach(function (k) { FLAGS[k] = false; });
-    else if (ov) ov.split(',').forEach(function (k) { if (k in FLAGS) FLAGS[k] = true; });
-  } catch (e) {}
-  if (window.SNM_FLAGS) Object.keys(window.SNM_FLAGS).forEach(function (k) { FLAGS[k] = !!window.SNM_FLAGS[k]; });
+  /* test harness only: a page script that runs BEFORE this file may set
+     window.SNM_FLAGS; nothing in the store sets it */
+  if (window.SNM_FLAGS) Object.keys(FLAGS).forEach(function (k) {
+    if (k in window.SNM_FLAGS) FLAGS[k] = !!window.SNM_FLAGS[k];
+  });
+  var anyOn = Object.keys(FLAGS).some(function (k) { return FLAGS[k]; });
+  if (!anyOn) return;                       /* everything off: do nothing at all */
   window.__snmFlags = FLAGS;
 
-  /* ---- 1) no-collapse lock for product lists and the instalment block ---- */
-  var locked = true, ro = null;
+  var root = document.documentElement;
+  if (FLAGS.cls) root.classList.add('snm-cls');
+  if (FLAGS.navFix) root.classList.add('snm-nav');
+
+  function onReady(fn) {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn);
+    else fn();
+  }
+  function poll(test, every, max) {             /* resolves when test() is truthy */
+    return new Promise(function (ok, ko) {
+      var n = 0;
+      (function tick() {
+        var v;
+        try { v = test(); } catch (e) {}
+        if (v) return ok(v);
+        if (++n > max) return ko();
+        setTimeout(tick, every);
+      })();
+    });
+  }
+  var sallaReady = null;
+  function whenSalla() {                        /* the store SDK, initialised */
+    if (!sallaReady) sallaReady = poll(function () { return window.salla && typeof salla.onReady === 'function'; }, 50, 300)
+      .then(function () { return new Promise(function (ok) { salla.onReady(ok); }); });
+    return sallaReady;
+  }
+
+  /* ---- 1) cls: no-collapse lock for product lists, instalment block, buy box ----
+     Product lists re-render (autoload / currency / auth events) and collapse to 0
+     for a moment, pushing everything below. Keep each one at the tallest height
+     it has reached, until the shopper uses a filter, sort or pagination control. */
   function lockLists() {
     if (!window.ResizeObserver) return;
-    ro = new ResizeObserver(function (entries) {
+    var locked = true, seen = new WeakSet();
+    var ro = new ResizeObserver(function (entries) {
       if (!locked) return;
       entries.forEach(function (e) {
         var el = e.target, h = el.getBoundingClientRect().height, m = parseFloat(el.dataset.snmMax || 0);
         if (h > m) { el.dataset.snmMax = h; el.style.minHeight = h + 'px'; }
       });
     });
-    var seen = new WeakSet();
     function scan() {
-      /* .flex-dts-box > .left-sec = product buy box; it turns into a sticky bar on scroll
-         and used to leave the page flow, pulling the content below up by ~270px */
+      if (!locked) return;
+      /* .flex-dts-box > .left-sec = product buy box; it turns into a sticky bar on
+         scroll and used to leave the page flow, pulling the content up ~270 px.
+         Lists inside the paged grid (part 6) are left alone. */
       document.querySelectorAll('salla-products-list, salla-installment, .flex-dts-box > .left-sec').forEach(function (el) {
-        if (!seen.has(el)) { seen.add(el); ro.observe(el); }
+        if (seen.has(el) || el.closest('#snm-paged')) return;
+        seen.add(el); ro.observe(el);
       });
     }
+    var mo = new MutationObserver(scan);
+    mo.observe(root, { childList: true, subtree: true });
     scan();
-    new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });
+    function unlock() {
+      if (!locked) return;
+      locked = false;
+      ro.disconnect(); mo.disconnect();
+      document.removeEventListener('change', onChange, true);
+      document.removeEventListener('click', onClick, true);
+      document.querySelectorAll('[data-snm-max]').forEach(function (el) {
+        el.style.minHeight = '';
+        delete el.dataset.snmMax;
+      });
+    }
+    function onChange(e) {
+      if (e.target.closest && e.target.closest('salla-filters,[class*=filter],[class*=sort],form')) unlock();
+    }
+    function onClick(e) {
+      if (e.target.closest && e.target.closest('salla-filters,[class*=filter],[class*=sort],[class*=pagination]:not(.snm-pagination),salla-products-list button')) unlock();
+    }
+    document.addEventListener('change', onChange, true);
+    document.addEventListener('click', onClick, true);
   }
-  function unlock() {
-    if (!locked) return;
-    locked = false;
-    document.querySelectorAll('[data-snm-max]').forEach(function (el) {
-      el.style.minHeight = '';
-      delete el.dataset.snmMax;
-    });
-  }
-  document.addEventListener('change', function (e) {
-    if (e.target.closest && e.target.closest('salla-filters,[class*=filter],[class*=sort],form')) unlock();
-  }, true);
-  document.addEventListener('click', function (e) {
-    var t = e.target.closest && e.target.closest('salla-filters,[class*=filter],[class*=sort],[class*=pagination],salla-products-list button');
-    if (t) unlock();
-  }, true);
+  if (FLAGS.cls) onReady(lockLists);
 
-  /* ---- 2) assistant panel: only open when the shopper asks ---- */
+  /* ---- 2) atmet: the assistant panel opens only when the shopper asks ---- */
   var userTouched = 0;
   function guardAssistant() {
     var host = document.getElementById('atmet-assistant');
@@ -96,14 +136,9 @@
     }, 500);
     return true;
   }
-  var tries = 0;
-  if (FLAGS.atmet) {
-    var gi = setInterval(function () { if (guardAssistant() || ++tries > 60) clearInterval(gi); }, 500);
-  }
+  if (FLAGS.atmet) poll(guardAssistant, 500, 60).catch(function () {});
 
-  /* ---- 3) home-page videos: load and play only when they scroll into view ----
-     The two section videos are 1920px MP4 files (5.5 MB and 4.6 MB) that autoplay
-     even when far below the fold. Hold them until they are near the screen. */
+  /* ---- 3) lazyVideo / 4) hlsVideo ---- */
   function lazyVideo(v) {
     if (v.dataset.snmLazy) return;
     v.dataset.snmLazy = 1;
@@ -124,26 +159,6 @@
     }, { rootMargin: '400px 0px' });
     io.observe(v);
   }
-  function scanVideos() {
-    document.querySelectorAll('.s-block--video video').forEach(function (v) {
-      if (FLAGS.lazyVideo) lazyVideo(v);
-      if (FLAGS.hlsVideo) hlsVideo(v);
-    });
-  }
-  if (FLAGS.lazyVideo || FLAGS.hlsVideo) {
-    new MutationObserver(scanVideos).observe(document.documentElement, { childList: true, subtree: true });
-  }
-
-  function onReady(fn) {
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn);
-    else fn();
-  }
-  if (FLAGS.cls) onReady(lockLists);
-
-  /* ---- 4) videos at screen size (max 720p) from Gumlet's HLS renditions ----
-     Gumlet already stores 360p…1080p versions of both home videos. The theme
-     plays the 1080p original MP4 (5.75 MB / 4.6 MB) on every phone. Stream the
-     version that fits the player instead; the original MP4 stays as fallback. */
   var HLS_JS = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.light.min.js';
   /* only videos whose smaller versions are really smaller: the top video (1080p
      original, 5.75 MB → 1.0 MB at 360p, 2.9 MB at 720p). The «الأفياش» video is
@@ -171,7 +186,21 @@
     v.dataset.snmHls = 1;
     var m3u8 = mp4.replace(/\/download\.mp4.*$/, '/main.m3u8');
     var auto = v.autoplay || v.dataset.snmAuto === '1';
-    function fallback() { v.__snmHls = null; v.setAttribute('src', mp4); try { v.load(); if (auto) v.play(); } catch (e) {} }
+    var fellBack = false;
+    function fallback() {
+      if (fellBack) return;
+      fellBack = true;
+      v.__snmHls = null; v.dataset.snmHlsFailed = 1;
+      v.setAttribute('src', mp4);
+      try { v.load(); if (auto) { var pp = v.play(); if (pp && pp.catch) pp.catch(function () {}); } } catch (e) {}
+    }
+    /* the stream must show a picture within 12 s, else the MP4 is used */
+    function watchdog(stop) {
+      var t = setTimeout(function () {
+        if (v.readyState < 2 && !fellBack) { try { stop(); } catch (e) {} fallback(); }
+      }, 12000);
+      v.addEventListener('loadeddata', function () { clearTimeout(t); }, { once: true });
+    }
     function attach() {
       v.removeAttribute('src');
       if (srcEl) srcEl.remove();
@@ -180,6 +209,7 @@
       function native() {                                  /* iPhone Safari without MSE: built-in HLS */
         v.src = m3u8;
         v.addEventListener('error', fallback, { once: true });
+        watchdog(function () {});
         if (auto) { var pp = v.play(); if (pp && pp.catch) pp.catch(function () {}); }
       }
       if (!mse) {
@@ -216,6 +246,7 @@
         });
         h.loadSource(m3u8);
         h.attachMedia(v);
+        watchdog(function () { h.destroy(); });
       }, fallback);
     }
     if (v.dataset.snmSrc && !v.getAttribute('src')) {
@@ -229,13 +260,31 @@
     }
   }
 
-  /* ---- 5) search: plurals, spelling variants, synonyms, result order ----
-     The store search matches words literally: «شطافات» finds 0 products while
-     «شطاف» finds 24+, «احواض» 0 while «أحواض» 24, and «سخان» lists «مسمار سخان»
-     before the heaters. Rewrite the words the shopper types to the words used in
-     product names, ask for both forms, and put products whose name starts with
-     the searched word first. Works for the search box suggestions and the
-     search results page (both use salla.product.api.fetch with source=search). */
+  if (FLAGS.lazyVideo || FLAGS.hlsVideo) {
+    var scanVideos = function () {
+      document.querySelectorAll('.s-block--video video').forEach(function (v) {
+        if (FLAGS.lazyVideo) lazyVideo(v);
+        if (FLAGS.hlsVideo) hlsVideo(v);
+      });
+    };
+    var vmo = new MutationObserver(scanVideos);
+    vmo.observe(root, { childList: true, subtree: true });
+    scanVideos();
+    onReady(function () { scanVideos(); setTimeout(function () { vmo.disconnect(); }, 8000); });
+  }
+
+  /* ---- 5) smartSearch ----
+     The store search matches words literally: «شطافات» finds nothing while
+     «شطاف» finds 15, «احواض» nothing while «حوض» finds 18.
+     a) Suggestion box: the theme asks salla.product.api.fetch; the rewrite is
+        done there (both word forms asked, merged without duplicates, products
+        whose name starts with the word first). No global fetch is touched.
+     b) Results page (/search?q=…): the word in the address is replaced by the
+        store's word before the list asks for products (or the list is asked
+        again once). Sorting, filters and «more» pages stay the store's own, so
+        there is no merging and no duplicate. If the word still finds nothing,
+        spelling variants are tried with the SDK and the first that finds
+        products is used. */
   var SEARCH_MAP = {
     'سخانات': 'سخان', 'شطافات': 'شطاف', 'خلاطات': 'خلاط', 'لمبات': 'لمبة', 'لمبه': 'لمبة',
     'افياش': 'فيش', 'أفياش': 'فيش', 'فيشة': 'فيش', 'فيشه': 'فيش', 'بريزة': 'فيش', 'بريزه': 'فيش',
@@ -288,19 +337,22 @@
       return { p: p, s: s, i: i };
     }).sort(function (a, b) { return b.s - a.s || a.i - b.i; }).map(function (x) { return x.p; });
   }
-  function patchSearch() {
+  function patchSuggest() {
     var api = window.salla && salla.product && salla.product.api;
-    if (!api || !api.fetch || api.__snmSearch) return !!(api && api.__snmSearch);
+    if (!api || !api.fetch) return false;
+    if (api.__snmSearch) return true;
     var orig = api.fetch.bind(api);
     api.__snmSearch = 1;
     api.fetch = function (params) {
-      if (!params || params.source !== 'search' || typeof params.source_value !== 'string') return orig.apply(null, arguments);
+      if (!params || params.source !== 'search' || typeof params.source_value !== 'string' ||
+          params.cursor || params.page > 1 || params.sort || params.sort_by || params.filters || params.per_page === 1) {
+        return orig.apply(null, arguments);         /* only the first page of a plain search */
+      }
       var q0 = params.source_value.trim(), forms = canonForms(q0), qc = forms[0];
       function withQ(q) { var c = {}; for (var k in params) c[k] = params[k]; c.source_value = q; return c; }
-      if (params.cursor || params.page > 1) return orig(withQ(qc)); /* next pages follow the rewritten word */
       var qs = forms.slice();
       if (qs.indexOf(q0) < 0) qs.push(q0);
-      var calls = qs.slice(0, 4).map(function (q, i) {
+      var calls = qs.slice(0, 3).map(function (q, i) {
         var c = orig(withQ(q));
         return i ? c.catch(function () { return null; }) : c;
       });
@@ -308,13 +360,12 @@
         var main = rs[0], seen = {}, all = [];
         rs.forEach(function (r) { ((r && r.data) || []).forEach(function (p) { if (!seen[p.id]) { seen[p.id] = 1; all.push(p); } }); });
         if (all.length) { main.data = rank(all, qc); return main; }
-        /* nothing found: try spelling variants one after another */
         var vs = variants(qc), k = 0;
         function next() {
           if (k >= vs.length) return main;
           var v = vs[k++];
           return orig(withQ(v)).then(function (r) {
-            if (r && r.data && r.data.length) { r.data = rank(r.data, v); r.snmQuery = v; return r; }
+            if (r && r.data && r.data.length) { r.data = rank(r.data, v); return r; }
             return next();
           }, next);
         }
@@ -323,158 +374,126 @@
     };
     return true;
   }
-  /* the search results page (/ar/search?q=…) asks the API with window.fetch,
-     not through salla.product.api, so the same rewrite is done there */
-  function patchFetch() {
-    if (!window.fetch || window.fetch.__snm) return;
-    var oFetch = window.fetch;
-    var wrapped = function (input, init) {
-      var url = typeof input === 'string' ? input : (input && input.url);
-      var u;
-      try { u = url && url.indexOf('/store/v1/products') >= 0 ? new URL(url, location.href) : null; } catch (e) { u = null; }
-      var q0 = u && u.searchParams.get('source') === 'search' ? (u.searchParams.get('source_value') || '').trim() : '';
-      if (!q0) return oFetch.apply(this, arguments);
-      var forms = canonForms(q0), qc = forms[0];
-      var sorted = u.searchParams.get('sort') || u.searchParams.get('sort_by') || u.searchParams.get('sortBy');
-      function call(q) {
-        var x = new URL(u.toString());
-        x.searchParams.set('source_value', q);
-        return oFetch(typeof input === 'string' ? x.toString() : new Request(x.toString(), input), init);
-      }
-      if (u.searchParams.get('cursor')) return call(qc);
-      var qs = forms.slice();
-      if (qs.indexOf(q0) < 0) qs.push(q0);
-      var self = this, args = arguments;
-      return Promise.all(qs.slice(0, 4).map(function (q) {
-        return call(q).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
-      })).then(function (js) {
-        var main = js[0];
-        if (!main || !main.data) return oFetch.apply(self, args);
-        var seen = {}, all = [];
-        js.forEach(function (j) { ((j && j.data) || []).forEach(function (p) { if (!seen[p.id]) { seen[p.id] = 1; all.push(p); } }); });
-        function reply(obj) {
-          return new Response(JSON.stringify(obj), { status: 200, headers: { 'Content-Type': 'application/json' } });
-        }
-        if (all.length) { main.data = sorted ? all : rank(all, qc); return reply(main); }
+  function searchPage() {
+    if (!/\/search\/?$/.test(location.pathname)) return;
+    var u = new URL(location.href), q0 = (u.searchParams.get('q') || '').trim();
+    if (!q0) return;
+    var qc = canonForms(q0)[0];
+    var listP = poll(function () { return document.querySelector('salla-products-list'); }, 50, 200);
+    function use(q) {
+      var x = new URL(location.href);
+      x.searchParams.set('q', q);
+      history.replaceState(history.state, '', x);
+      return listP.then(function (L) {
+        return (L.componentOnReady ? L.componentOnReady() : Promise.resolve()).then(function () {
+          return L.reload ? L.reload() : null;
+        });
+      });
+    }
+    function count(q) {
+      return salla.product.fetch({ source: 'search', source_value: q, per_page: 1 })
+        .then(function (r) { return (r && r.data && r.data.length) || 0; }, function () { return 0; });
+    }
+    if (qc !== q0) {                                  /* before the list asks, when we can */
+      var x = new URL(location.href); x.searchParams.set('q', qc);
+      history.replaceState(history.state, '', x);
+    }
+    whenSalla().then(function () {
+      return count(qc).then(function (n) {
+        if (n) return qc !== q0 ? use(qc) : null;    /* ask again only if the list may have used the old word */
         var vs = variants(qc), k = 0;
         function next() {
-          if (k >= vs.length) return reply(main);
+          if (k >= vs.length) return null;
           var v = vs[k++];
-          return call(v).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-            if (j && j.data && j.data.length) { if (!sorted) j.data = rank(j.data, v); return reply(j); }
-            return next();
-          }, next);
+          return count(v).then(function (m) { return m ? use(v) : next(); });
         }
         return next();
       });
-    };
-    wrapped.__snm = 1;
-    window.fetch = wrapped;
+    }).catch(function () {});
   }
   if (FLAGS.smartSearch) {
-    patchFetch();
-    var st = 0, si = setInterval(function () { if (patchSearch() || ++st > 80) clearInterval(si); }, 100);
+    poll(patchSuggest, 100, 100).catch(function () {});
+    searchPage();
   }
 
-  /* ---- 6) category pages: one grid of 24 products with numbered pages ----
-     Parent categories (e.g. «أدوات صحية») show one section per sub-category,
-     13 lists that each load more products on scroll: 169+ cards, a 20,000px
-     page and no way to reach a given product again. Show the category's own
+  /* ---- 6) catPaging: parent categories, 24 products per page ----
+     Parent categories (e.g. «أدوات صحية») show one section per sub-category:
+     13 lists that each load more products on scroll (169+ cards, a 37,000 px
+     phone page, no way back to a given product). Show the category's own
      products 24 at a time (the API returns parent + sub-category products in
-     the store's order) with «السابق / 1 2 3 / التالي». The sub-category icons
-     at the top stay. Cards are the theme's own product cards (same buttons,
-     same add-to-cart, same tracking). */
-  var PER_PAGE = 24;
-  /* take each section out the moment the browser parses it: a section that is
-     not in the page is never upgraded by the theme, so it never loads products */
-  var cp = { first: null, mark: null, count: 0, mo: null };
-  function cpCatch(w) {
-    if (w.__snmSeen) return;
-    w.__snmSeen = 1;
-    if (!cp.first) {
-      cp.first = w;
-      cp.mark = makeBox();                               /* reserves the space from the first paint */
-      w.parentNode.insertBefore(cp.mark, w);
-    }
-    cp.count++;
-    w.remove();
-  }
-  function makeBox() {
+     the store's order) with «السابق / 1 2 3 / التالي». The sub-category icons at
+     the top stay. Cards are the theme's own product cards. If loading fails,
+     the original sections are put back exactly as they were. */
+  var PER_PAGE = 24, MAX_PAGES = 50;
+  function catPaging() {
+    var m = location.pathname.match(/\/c(\d+)(?:\/|$)/);
+    var held = Array.prototype.slice.call(document.querySelectorAll('.sub-categories-grid-page'));
+    if (!m || !held.length) return;
+    var catId = +m[1], key = 'snmCur:' + catId;
+    var firstList = held[0].querySelector('salla-products-list');
+    var cardTag = firstList && firstList.getAttribute('product-card-component');
+    var listClass = firstList ? firstList.className.replace(/\bhydrated\b/g, '').trim() : 's-products-list';
+    var parent = held[0].parentNode;
     var box = document.createElement('section');
     box.id = 'snm-paged';
     box.className = 'snm-paged';
     box.innerHTML = '<div class="snm-paged__grid" aria-busy="true"></div><nav class="snm-pagination" aria-label="صفحات المنتجات"></nav>';
-    return box;
-  }
-  function cpWatch() {
-    if (!/\/c\d+(?:\/|$)/.test(location.pathname) || !window.MutationObserver) return;
-    document.documentElement.classList.add('snm-paging');
-    cp.mo = new MutationObserver(function (ms) {
-      ms.forEach(function (m) {
-        m.addedNodes.forEach(function (n) {
-          if (n.nodeType !== 1) return;
-          if (n.classList.contains('sub-categories-grid-page')) cpCatch(n);
-          else if (n.querySelectorAll) n.querySelectorAll('.sub-categories-grid-page').forEach(cpCatch);
-        });
-      });
-    });
-    cp.mo.observe(document.documentElement, { childList: true, subtree: true });
-  }
-  function catPaging() {
-    if (cp.mo) { cp.mo.disconnect(); cp.mo = null; }
-    document.querySelectorAll('.sub-categories-grid-page').forEach(cpCatch); /* script ran late */
-    document.documentElement.classList.remove('snm-paging');
-    var m = location.pathname.match(/\/c(\d+)(?:\/|$)/);
-    if (!cp.count || !m) return;
-    var catId = +m[1], key = 'snmCur:' + catId;
-    var firstList = cp.first.querySelector('salla-products-list');
-    var cardTag = firstList && firstList.getAttribute('product-card-component');
-    var listClass = firstList ? firstList.className.replace(/\bhydrated\b/g, '').trim() : 's-products-list';
-    var box = cp.mark;
-    cp.first = null;                                   /* the sections are gone for good */
-    var shown = false;
-    function giveBack() {                              /* loading failed: the store's own endless list */
-      if (shown) return;
-      shown = true;
-      var el = document.createElement('salla-products-list');
-      el.setAttribute('source', 'categories');
-      el.setAttribute('source-value', String(catId));
-      el.setAttribute('autoload', 'true');
-      if (cardTag) el.setAttribute('product-card-component', cardTag);
-      el.className = listClass;
-      grid.innerHTML = ''; nav.innerHTML = '';
-      grid.appendChild(el);
+    parent.insertBefore(box, held[0]);
+    held.forEach(function (w) { w.remove(); });          /* kept in memory to put back */
+    var grid = box.firstChild, nav = box.lastChild, failed = false;
+    function restore() {
+      if (failed) return;
+      failed = true;
+      held.forEach(function (w) { parent.insertBefore(w, box); });
+      box.remove();
+      window.removeEventListener('popstate', onPop);
     }
-    var grid = box.firstChild, nav = box.lastChild;
-    var cur;
+
+    var cur = null;                                       /* cur[n-1] = cursor of page n */
     try { cur = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch (e) {}
-    if (!cur || cur[0] !== null) cur = [null];         /* cur[n-1] = cursor of page n */
-    var last = 0;                                       /* last page number, 0 = not known yet */
-    function save() { try { sessionStorage.setItem(key, JSON.stringify(cur)); } catch (e) {} }
-    var ready = new Promise(function (ok, ko) {         /* the store SDK must be initialised first */
-      var t = 0, i = setInterval(function () {
-        if (window.salla && typeof salla.onReady === 'function') { clearInterval(i); salla.onReady(ok); }
-        else if (++t > 200) { clearInterval(i); ko(); }
-      }, 50);
-      setTimeout(ko, 15000);
-    });
-    function fetchPage(n) {                             /* walks forward from the last known page */
+    if (!Array.isArray(cur) || cur[0] !== null) cur = [null];
+    var last = 0;                                         /* last page, 0 = not known yet */
+    var cache = {};                                       /* page n -> product ids */
+    function save() { try { sessionStorage.setItem(key, JSON.stringify(cur.slice(0, MAX_PAGES))); } catch (e) {} }
+    function one(n) {                                     /* one API call for page n */
       var p = { source: 'categories', source_value: [catId], per_page: PER_PAGE };
-      if (cur[n - 1] === undefined) {
-        return fetchPage(n - 1).then(function () { return fetchPage(n); });
-      }
       if (cur[n - 1]) p.cursor = cur[n - 1];
       return salla.product.fetch(p).then(function (r) {
-        var nx = r.cursor && r.cursor.next;
-        if (nx) { cur[n] = new URL(nx).searchParams.get('cursor'); }
+        var ids = ((r && r.data) || []).map(function (x) { return x.id; });
+        var nx = r && r.cursor && r.cursor.next;
+        if (nx && n < MAX_PAGES && ids.length) { cur[n] = new URL(nx).searchParams.get('cursor'); }
         else { last = n; cur.length = n; }
+        cache[n] = ids;
         save();
-        return r.data || [];
+        return ids;
       });
     }
-    function pageFromUrl() { var n = parseInt(new URLSearchParams(location.search).get('page'), 10); return n > 0 ? n : 1; }
+    function walk(n, retried) {                           /* pages one after another, never in parallel */
+      n = Math.max(1, Math.min(n, MAX_PAGES));
+      if (last && n > last) n = last;
+      if (cache[n]) return Promise.resolve({ n: n, ids: cache[n] });
+      var k = n;
+      while (k > 1 && cur[k - 1] === undefined) k--;      /* nearest page whose cursor we know */
+      function step() {
+        return one(k).then(function (ids) {
+          if (k >= n || (last && k >= last)) return { n: k, ids: ids };
+          k++;
+          return step();
+        });
+      }
+      return step().catch(function (err) {
+        if (retried || n === 1) throw err;
+        cur = [null]; cache = {}; last = 0;               /* an old cursor may have expired: start over */
+        try { sessionStorage.removeItem(key); } catch (e) {}
+        return walk(n, true);
+      });
+    }
+    function pageFromUrl() {
+      var n = parseInt(new URLSearchParams(location.search).get('page'), 10);
+      return n > 0 ? Math.min(n, MAX_PAGES) : 1;
+    }
     function renderNav(n) {
-      var known = last || cur.length;                  /* pages we can link to */
+      var known = last || cur.length;
       var h = '';
       function btn(label, page, extra) {
         return '<button type="button" class="snm-page ' + (extra || '') + '" data-page="' + page + '"' +
@@ -488,51 +507,64 @@
       if (!last || n < last) h += btn('التالي', n + 1, 'snm-page--next');
       nav.innerHTML = h;
     }
+    var busy = false, wanted = 0, shownPage = 0;
     function show(n, push) {
+      if (busy) { wanted = n; return; }                   /* one request at a time; the last click wins */
+      busy = true;
       grid.setAttribute('aria-busy', 'true');
-      return ready.then(function () { return fetchPage(n); }).then(function (items) {
-        if (!items.length && n > 1) return show(1, push);
-        var el = document.createElement('salla-products-list');
-        el.setAttribute('source', 'selected');
-        el.setAttribute('source-value', JSON.stringify(items.map(function (p) { return p.id; })));
-        el.setAttribute('autoload', 'false');
-        el.setAttribute('limit', String(PER_PAGE));
-        if (cardTag) el.setAttribute('product-card-component', cardTag);
-        el.className = listClass;
-        grid.innerHTML = '';
-        grid.appendChild(el);
+      whenSalla().then(function () { return walk(n); }).then(function (res) {
+        busy = false;
+        if (failed) return;
+        if (!res.ids.length && res.n > 1) { wanted = 0; return show(1, push); }
+        if (!res.ids.length) return restore();            /* category is empty: keep the store's page */
+        if (res.n !== shownPage) {
+          var el = document.createElement('salla-products-list');
+          el.setAttribute('source', 'selected');
+          el.setAttribute('source-value', JSON.stringify(res.ids));
+          el.setAttribute('autoload', 'false');
+          el.setAttribute('limit', String(PER_PAGE));
+          if (cardTag) el.setAttribute('product-card-component', cardTag);
+          el.className = listClass;
+          grid.innerHTML = '';
+          grid.appendChild(el);
+          shownPage = res.n;
+        }
         grid.removeAttribute('aria-busy');
-        shown = true;
-        renderNav(n);
+        renderNav(res.n);
         if (push) {
           var u = new URL(location.href);
-          if (n > 1) u.searchParams.set('page', n); else u.searchParams.delete('page');
-          history.pushState({ snmPage: n }, '', u);
+          if (res.n > 1) u.searchParams.set('page', res.n); else u.searchParams.delete('page');
+          history.pushState({ snmPage: res.n }, '', u);
           var top = box.getBoundingClientRect().top + window.pageYOffset - 160;
           window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
         }
-      }, function () { grid.removeAttribute('aria-busy'); giveBack(); });
+        if (wanted && wanted !== res.n) { var w = wanted; wanted = 0; show(w, true); } else wanted = 0;
+      }).catch(function () {
+        busy = false;
+        if (shownPage) {                                  /* a later page failed: stay where we are */
+          grid.removeAttribute('aria-busy');
+          renderNav(shownPage);
+        } else restore();                                 /* first page failed: the store's sections back */
+      });
     }
     nav.addEventListener('click', function (e) {
       var b = e.target.closest('[data-page]');
-      if (b) show(+b.dataset.page, true);
+      if (b && !b.disabled) show(+b.dataset.page, true);
     });
-    window.addEventListener('popstate', function () { show(pageFromUrl(), false); });
+    function onPop() { show(pageFromUrl(), false); }
+    window.addEventListener('popstate', onPop);
     show(pageFromUrl(), false);
   }
-  /* runs as soon as the page HTML is parsed, before the 13 lists start loading */
-  if (FLAGS.catPaging) { cpWatch(); onReady(catPaging); }
+  if (FLAGS.catPaging) onReady(catPaging);
 
-  /* ---- 7) one customer-service button ----
-     Today: the Atmet launcher (bottom-left) plus its greeting bubble that sits
-     over the product price on phones; WhatsApp and phone only in the footer.
-     One round button in the same place opens a small menu: live chat (Atmet),
-     WhatsApp, call and a support ticket (Salla's «?» button, bottom-right, which is
-     hidden but still used). The numbers are read from the footer links, so nothing
-     is hard-coded. The greeting bubble is not shown on product, cart and
-     checkout pages. */
+  /* ---- 7) csButton: one customer-service button ----
+     Replaces the Atmet launcher + its greeting bubble (bottom-left) and Salla's
+     «?» ticket button (bottom-right) with one button that opens: live chat,
+     WhatsApp, call, support ticket. Numbers are read from the footer links.
+     The button moves up above any bar fixed to the bottom of the screen
+     (the product page's sticky buy bar), so it never covers a buy button. */
   var cs = null;
-  function csAtmet() {                                 /* the assistant loads late: add it when it is there */
+  function csAtmet() {
     var host = document.getElementById('atmet-assistant');
     var sr = host && host.shadowRoot, L = sr && sr.querySelector('.ats-launcher');
     if (!L || !cs || cs.chat) return !!(cs && cs.chat);
@@ -549,14 +581,14 @@
     cs.chat = { sr: sr, L: L };
     return true;
   }
-  function csTicket() {                                /* Salla «?» ticket button, bottom-right */
+  function csTicket() {
     var host = document.querySelector('ticketing-system');
     var sr = host && host.shadowRoot;
     var fab = sr && Array.prototype.find.call(sr.querySelectorAll('button'), function (b) {
       return getComputedStyle(b).position === 'fixed';
     });
     if (!fab || !cs || cs.ticket) return !!(cs && cs.ticket);
-    fab.style.setProperty('display', 'none', 'important'); /* hidden, still clickable from the menu */
+    fab.style.setProperty('display', 'none', 'important'); /* hidden, still opened from the menu */
     var b = document.createElement('button');
     b.type = 'button'; b.dataset.cs = 'ticket';
     b.innerHTML = '<i class="sicon-help-circle" aria-hidden="true"></i><span>تذكرة دعم</span>';
@@ -564,8 +596,21 @@
     cs.ticket = fab;
     return true;
   }
+  function csLift() {                                    /* clear any bar fixed to the bottom */
+    if (!cs) return;
+    var vh = window.innerHeight, vw = window.innerWidth, top = vh;
+    document.querySelectorAll('body > *, .sticky-bar-bottom, [class*=sticky]').forEach(function (el) {
+      if (el === cs.w || el.contains(cs.w) || !el.offsetHeight) return;
+      var c = getComputedStyle(el);
+      if (c.position !== 'fixed' && c.position !== 'sticky') return;
+      var r = el.getBoundingClientRect();
+      if (r.bottom >= vh - 4 && r.top > vh * 0.4 && r.width > vw * 0.6 && c.visibility !== 'hidden') top = Math.min(top, r.top);
+    });
+    cs.w.style.bottom = top < vh ? (vh - top + 12) + 'px' : '';
+  }
   function csButton() {
     if (cs) return true;
+    if (!document.body) return false;
     var wa = document.querySelector('footer a[href*="wa.me"], footer a[href*="whatsapp"]');
     var tel = document.querySelector('footer a[href^="tel:"]');
     if (!wa && !tel && !document.getElementById('atmet-assistant')) return false;
@@ -577,7 +622,7 @@
     w.innerHTML = '<div class="snm-cs__menu" role="menu" hidden>' + items.join('') + '</div>' +
       '<button type="button" class="snm-cs__fab" aria-expanded="false" aria-label="خدمة العملاء"><i class="sicon-headphones" aria-hidden="true"></i></button>';
     document.body.appendChild(w);
-    cs = { w: w, menu: w.firstChild, fab: w.lastChild, chat: null };
+    cs = { w: w, menu: w.firstChild, fab: w.lastChild, chat: null, ticket: null };
     function toggle(open) {
       open = open === undefined ? cs.menu.hidden : open;
       cs.menu.hidden = !open; cs.fab.setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -595,20 +640,20 @@
       }
       if (c.dataset.cs === 'ticket' && cs.ticket) cs.ticket.click();
     });
-    /* lift the button above sticky add-to-cart bars on phones */
-    function lift() {
-      var bar = document.querySelector('.sticky-product-bar.is-visible, .fixed-cart-bar, salla-add-product-button.fixed');
-      w.style.bottom = bar && bar.offsetHeight ? (bar.offsetHeight + 16) + 'px' : '';
-    }
-    window.addEventListener('scroll', lift, { passive: true });
-    lift();
+    var raf = 0;
+    function later() { if (!raf) raf = requestAnimationFrame(function () { raf = 0; csLift(); }); }
+    window.addEventListener('scroll', later, { passive: true });
+    window.addEventListener('resize', later);
+    setInterval(csLift, 1000);                            /* bars that appear without a scroll */
+    csLift();
     return true;
   }
   if (FLAGS.csButton) {
-    var cst = 0, csi = setInterval(function () {
+    var cst = 0;
+    (function csTry() {
       csButton();
       var a = csAtmet(), t = csTicket();
-      if ((a && t) || ++cst > 60) clearInterval(csi);    /* up to 30 s for the late widgets */
-    }, 500);
+      if (!(a && t) && ++cst <= 60) setTimeout(csTry, 500);   /* up to 30 s for the late widgets */
+    })();
   }
 })();
