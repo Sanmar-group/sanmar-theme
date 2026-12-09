@@ -194,7 +194,7 @@
             if (l.height >= need && (cap < 0 || l.height < d.levels[cap].height)) cap = i;
           });
           if (cap < 0) cap = top;
-          if (cap >= 0) { h.autoLevelCapping = cap; h.nextLevel = cap; }
+          if (cap >= 0) h.autoLevelCapping = cap;           /* automatic choice stays on below the cap */
           if (auto) { var pp = v.play(); if (pp && pp.catch) pp.catch(function () {}); }
         });
         h.on(Hls.Events.ERROR, function (ev, d) { if (d.fatal) { h.destroy(); fallback(); } });
