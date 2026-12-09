@@ -209,7 +209,7 @@
   var SEARCH_MAP = {
     'سخانات': 'سخان', 'شطافات': 'شطاف', 'خلاطات': 'خلاط', 'لمبات': 'لمبة', 'لمبه': 'لمبة',
     'افياش': 'فيش', 'أفياش': 'فيش', 'فيشة': 'فيش', 'فيشه': 'فيش', 'بريزة': 'فيش', 'بريزه': 'فيش',
-    'احواض': 'أحواض', 'اقفال': 'قفل', 'أقفال': 'قفل', 'اسلاك': 'سلك', 'أسلاك': 'سلك',
+    'احواض': 'حوض|أحواض', 'أحواض': 'حوض|أحواض', 'مغاسل': 'مغسلة|مغاسل', 'اقفال': 'قفل', 'أقفال': 'قفل', 'اسلاك': 'سلك', 'أسلاك': 'سلك',
     'كيابل': 'كيبل', 'كيبلات': 'كيبل', 'كابلات': 'كابل', 'مفكات': 'مفك', 'دريلات': 'دريل', 'شنيور': 'دريل',
     'مرحاض': 'كرسي حمام', 'مراحيض': 'كرسي حمام', 'تواليت': 'كرسي حمام', 'كراسي': 'كرسي',
     'ماطور': 'مضخة', 'مواطير': 'مضخة', 'موتور': 'مضخة', 'مضخات': 'مضخة', 'مضخه': 'مضخة', 'غطاسات': 'غطاس',
@@ -222,8 +222,18 @@
   };
   /* words that usually start the name of a part or accessory, not the product asked for */
   var PART_WORDS = /^(مسمار|مفتاح|قاعدة|راس|رأس|منظم|وصلة|وصله|قطعة|غطاء|لي|جلدة|جلده|حامل|علبة|شريط|كرتون|طقم)$/;
-  function canonWord(w) { return SEARCH_MAP[w] || w; }
-  function canonQuery(q) { return q.trim().split(/\s+/).map(canonWord).join(' '); }
+  /* a map value may hold several forms, «a|b»: the first is the main word,
+     the others are searched as well and merged */
+  function canonForms(q) {
+    var w = q.trim().split(/\s+/), main = [], alts = [];
+    w.forEach(function (t, i) {
+      var f = (SEARCH_MAP[t] || t).split('|');
+      main.push(f[0]);
+      f.slice(1).forEach(function (a) { var c = w.map(function (x) { return (SEARCH_MAP[x] || x).split('|')[0]; }); c[i] = a; alts.push(c.join(' ')); });
+    });
+    return [main.join(' ')].concat(alts);
+  }
+  function canonQuery(q) { return canonForms(q)[0]; }
   function variants(q) { /* used only when a search finds nothing */
     var out = [];
     function add(x) { x = x.trim(); if (x && x !== q && out.indexOf(x) < 0) out.push(x); }
@@ -255,11 +265,15 @@
     api.__snmSearch = 1;
     api.fetch = function (params) {
       if (!params || params.source !== 'search' || typeof params.source_value !== 'string') return orig.apply(null, arguments);
-      var q0 = params.source_value.trim(), qc = canonQuery(q0);
+      var q0 = params.source_value.trim(), forms = canonForms(q0), qc = forms[0];
       function withQ(q) { var c = {}; for (var k in params) c[k] = params[k]; c.source_value = q; return c; }
       if (params.cursor || params.page > 1) return orig(withQ(qc)); /* next pages follow the rewritten word */
-      var calls = [orig(withQ(qc))];
-      if (qc !== q0) calls.push(orig(withQ(q0)).catch(function () { return null; }));
+      var qs = forms.slice();
+      if (qs.indexOf(q0) < 0) qs.push(q0);
+      var calls = qs.slice(0, 4).map(function (q, i) {
+        var c = orig(withQ(q));
+        return i ? c.catch(function () { return null; }) : c;
+      });
       return Promise.all(calls).then(function (rs) {
         var main = rs[0], seen = {}, all = [];
         rs.forEach(function (r) { ((r && r.data) || []).forEach(function (p) { if (!seen[p.id]) { seen[p.id] = 1; all.push(p); } }); });
