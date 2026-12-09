@@ -9,6 +9,7 @@ window.snmSafety = async function (widths) {
     category: '/ar/%D8%A7%D8%AF%D9%88%D8%A7%D8%AA-%D8%B5%D8%AD%D9%8A%D8%A9/c1447037176',
     product: '/ar/-/p1096088595',
     cart: '/ar/cart',
+    search: '/ar/search?q=%D8%AE%D9%84%D8%A7%D8%B7',
   };
   const TRACK = {
     GA4: /google-analytics\.com\/g\/collect|analytics\.google\.com\/g\/collect/,
@@ -52,6 +53,17 @@ window.snmSafety = async function (widths) {
       const w = f.contentWindow, d = w.document;
       const names = w.performance.getEntriesByType('resource').map((e) => e.name);
       const track = Object.entries(TRACK).map(([n, re]) => n + ' ' + names.filter((x) => re.test(x)).length).join(', ');
+      /* conversion events by name (GA4 «en», Pinterest «event», Snap «ev»), no other parameters */
+      const events = [];
+      names.forEach((x) => {
+        try {
+          const q = new URL(x).searchParams;
+          if (TRACK.GA4.test(x) && q.get('en')) events.push('GA4:' + q.get('en'));
+          if (TRACK.Pinterest.test(x) && q.get('event')) events.push('Pin:' + q.get('event'));
+          if (TRACK.Snap.test(x) && q.get('ev')) events.push('Snap:' + q.get('ev'));
+        } catch (e) {}
+      });
+      const err429 = w.__errs.filter((e) => /429/.test(e)).length;
       const patchFile = names.some((x) => /themes\/customization\/1983503879\//.test(x));
       const cssHasPatch = [...d.querySelectorAll('style')].some((s) => /snm-cs__fab/.test(s.textContent));
       const shop = {
@@ -72,7 +84,7 @@ window.snmSafety = async function (widths) {
         customJsFile: patchFile,
         cssPresent: cssHasPatch,
       };
-      rows.push({ width: wd, page: k, errors: w.__errs.length, firstErrors: w.__errs.slice(0, 3), track, shop, patch });
+      rows.push({ width: wd, page: k, errors: w.__errs.length, err429, events: [...new Set(events)].join(' '), firstErrors: w.__errs.slice(0, 3), track, shop, patch });
     }
   }
   document.querySelectorAll('#__sf').forEach((x) => x.remove());
