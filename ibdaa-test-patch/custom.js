@@ -387,13 +387,25 @@
     if (!q0) return;
     var qc = canonForms(q0)[0];
     var listP = poll(function () { return document.querySelector('salla-products-list'); }, 50, 200);
-    function use(q) {
+    function asked() {                                /* has the list already asked the API? */
+      return performance.getEntriesByType('resource').some(function (e) {
+        return /\/store\/v1\/products/.test(e.name) && /source=search/.test(e.name) && !/per_page=1(&|$)/.test(e.name);
+      });
+    }
+    function setQ(q) {
       var x = new URL(location.href);
       x.searchParams.set('q', q);
       history.replaceState(history.state, '', x);
+    }
+    function use(q, force) {
+      setQ(q);
       return listP.then(function (L) {
+        if (!force && !asked()) return null;          /* it will ask with the new word by itself */
+        L.style.minHeight = Math.max(L.getBoundingClientRect().height, window.innerHeight) + 'px'; /* no jump while it reloads */
         return (L.componentOnReady ? L.componentOnReady() : Promise.resolve()).then(function () {
           return L.reload ? L.reload() : null;
+        }).then(function () {
+          setTimeout(function () { L.style.minHeight = ''; }, 800);
         });
       });
     }
@@ -401,18 +413,16 @@
       return salla.product.fetch({ source: 'search', source_value: q, per_page: 1 })
         .then(function (r) { return (r && r.data && r.data.length) || 0; }, function () { return 0; });
     }
-    if (qc !== q0) {                                  /* before the list asks, when we can */
-      var x = new URL(location.href); x.searchParams.set('q', qc);
-      history.replaceState(history.state, '', x);
-    }
+    var early = qc !== q0 && !asked();
+    if (early) setQ(qc);                              /* before the list asks: no second request */
     whenSalla().then(function () {
       return count(qc).then(function (n) {
-        if (n) return qc !== q0 ? use(qc) : null;    /* ask again only if the list may have used the old word */
+        if (n) return qc !== q0 && !early ? use(qc, true) : (early ? use(qc, false) : null);
         var vs = variants(qc), k = 0;
         function next() {
           if (k >= vs.length) return null;
           var v = vs[k++];
-          return count(v).then(function (m) { return m ? use(v) : next(); });
+          return count(v).then(function (m) { return m ? use(v, true) : next(); });
         }
         return next();
       });
