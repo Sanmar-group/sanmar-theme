@@ -167,16 +167,22 @@
       v.removeAttribute('src');
       if (srcEl) srcEl.remove();
       v.muted = true; v.playsInline = true;
-      if (v.canPlayType('application/vnd.apple.mpegurl')) { /* Safari / iOS: native HLS */
+      var mse = !!(window.MediaSource || window.ManagedMediaSource);
+      function native() {                                  /* iPhone Safari without MSE: built-in HLS */
         v.src = m3u8;
         v.addEventListener('error', fallback, { once: true });
         if (auto) { var pp = v.play(); if (pp && pp.catch) pp.catch(function () {}); }
-        return;
+      }
+      if (!mse) {
+        if (v.canPlayType('application/vnd.apple.mpegurl')) return native();
+        return fallback();
       }
       loadHls().then(function (Hls) {
-        if (!Hls.isSupported()) return fallback();
+        if (!Hls.isSupported()) return v.canPlayType('application/vnd.apple.mpegurl') ? native() : fallback();
         var h = new Hls({ capLevelToPlayerSize: true, maxBufferLength: 12, maxMaxBufferLength: 20 });
         v.__snmHls = h;
+        v.__snmBytes = 0;
+        h.on(Hls.Events.FRAG_LOADED, function (ev, d) { v.__snmBytes += (d.frag && d.frag.stats && d.frag.stats.total) || 0; });
         h.on(Hls.Events.MANIFEST_PARSED, function (ev, d) {
           var cap = -1;
           d.levels.forEach(function (l, i) { if (l.height <= 720 && (cap < 0 || l.height >= d.levels[cap].height)) cap = i; });
