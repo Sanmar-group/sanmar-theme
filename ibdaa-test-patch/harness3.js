@@ -24,7 +24,8 @@ window.snmOpen = async function (url, width, flags, wait) {
   document.body.appendChild(f);
   const timing = (flags && flags._timing) || 'defer';
   const fl = flags ? Object.assign({}, flags) : null;
-  if (fl) delete fl._timing;
+  const prejs = (flags && flags._prejs) || '';      /* test-only code run in <head> before the page's own scripts */
+  if (fl) { delete fl._timing; delete fl._prejs; }
   /* «cls» and «navFix» are switched in the CSS (one word each), as in the store */
   let css = fl ? window.__CSS : null;
   if (css && fl.cls) css = css.replace('@media not all {\n  :root { --snm-cls: 1; }', '@media all {\n  :root { --snm-cls: 1; }');
@@ -49,6 +50,7 @@ window.snmOpen = async function (url, width, flags, wait) {
         wrap(w, 'setInterval', 'interval');
         wrap(w, 'setTimeout', 'timeout');
         ['MutationObserver', 'ResizeObserver', 'IntersectionObserver'].forEach((k) => { if (w[k]) wrap(w[k].prototype, 'observe', k); });
+        if (prejs) { const ps = d.createElement('script'); ps.textContent = prejs; (d.head || d.documentElement).appendChild(ps); }
         if (!js) return;
         const mo = new w.MutationObserver(() => {
           if (d.head && !d.getElementById('__patchcss')) {
