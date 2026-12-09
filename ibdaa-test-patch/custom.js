@@ -616,8 +616,21 @@
     cs.ticket = fab;
     return true;
   }
-  function csLift() {                                    /* clear any bar fixed to the bottom */
-    if (!cs) return;
+  /* buttons the service button must never cover */
+  var BUY_TEXT = /أضف|السلة|إتمام|اتمام|اشتر|شراء|الدفع|ادفع|Pay/;
+  function buyControls() {
+    var out = [];
+    document.querySelectorAll('button, a, salla-add-product-button, [class*=wallet], [class*=apple-pay], [class*=add-to-cart]').forEach(function (b) {
+      if (cs.w.contains(b) || !b.offsetWidth || !b.offsetHeight) return;
+      var cls = String(b.className || '');
+      if (!BUY_TEXT.test(b.textContent || '') && !/wallet|apple-pay|add-to-cart/.test(cls) && b.tagName !== 'SALLA-ADD-PRODUCT-BUTTON') return;
+      var r = b.getBoundingClientRect();
+      if (r.bottom > 0 && r.top < window.innerHeight) out.push(r);
+    });
+    return out;
+  }
+  function csLift() {                                    /* clear bottom bars, then dodge buy buttons */
+    if (!cs || !cs.menu.hidden) return;
     var vh = window.innerHeight, vw = window.innerWidth, top = vh;
     document.querySelectorAll('body > *, .sticky-bar-bottom, [class*=sticky]').forEach(function (el) {
       if (el === cs.w || el.contains(cs.w) || !el.offsetHeight) return;
@@ -626,7 +639,22 @@
       var r = el.getBoundingClientRect();
       if (r.bottom >= vh - 4 && r.top > vh * 0.4 && r.width > vw * 0.6 && c.visibility !== 'hidden') top = Math.min(top, r.top);
     });
-    cs.w.style.bottom = top < vh ? (vh - top + 12) + 'px' : '';
+    var base = top < vh ? (vh - top + 12) : (vw < 768 ? 14 : 20);
+    var size = cs.fab.offsetWidth || 56, side = vw < 768 ? 14 : 20, ctl = buyControls();
+    function hits(right, bottom) {                       /* buy buttons under this spot */
+      var L = right ? vw - side - size : side, T = vh - bottom - size;
+      return ctl.filter(function (r) { return !(r.right < L - 6 || r.left > L + size + 6 || r.bottom < T - 6 || r.top > T + size + 6); });
+    }
+    var right = false, bottom = base;
+    if (hits(false, base).length) {
+      if (!hits(true, base).length) right = true;        /* the other corner is free */
+      else {                                             /* both covered: rise above them */
+        var hi = Math.min.apply(null, hits(false, base).map(function (r) { return r.top; }));
+        bottom = Math.min(vh * 0.6, vh - hi + 8);
+      }
+    }
+    cs.w.classList.toggle('snm-cs--right', right);
+    cs.w.style.bottom = bottom + 'px';
   }
   function csButton() {
     if (cs) return true;
@@ -660,8 +688,8 @@
       }
       if (c.dataset.cs === 'ticket' && cs.ticket) cs.ticket.click();
     });
-    var raf = 0;
-    function later() { if (!raf) raf = requestAnimationFrame(function () { raf = 0; csLift(); }); }
+    var idle = 0;
+    function later() { clearTimeout(idle); idle = setTimeout(csLift, 120); }
     window.addEventListener('scroll', later, { passive: true });
     window.addEventListener('resize', later);
     setInterval(csLift, 1000);                            /* bars that appear without a scroll */
