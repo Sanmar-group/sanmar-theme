@@ -358,7 +358,7 @@
   function catPaging() {
     var wraps = document.querySelectorAll('.sub-categories-grid-page');
     var m = location.pathname.match(/\/c(\d+)(?:\/|$)/);
-    if (wraps.length < 2 || !m || !window.salla || !salla.product) return;
+    if (wraps.length < 2 || !m) return;
     var catId = +m[1], key = 'snmCur:' + catId;
     var firstList = wraps[0].querySelector('salla-products-list');
     var cardTag = firstList && firstList.getAttribute('product-card-component');
@@ -382,6 +382,13 @@
     if (!cur || cur[0] !== null) cur = [null];         /* cur[n-1] = cursor of page n */
     var last = 0;                                       /* last page number, 0 = not known yet */
     function save() { try { sessionStorage.setItem(key, JSON.stringify(cur)); } catch (e) {} }
+    var ready = new Promise(function (ok, ko) {         /* the store SDK must be initialised first */
+      var t = 0, i = setInterval(function () {
+        if (window.salla && typeof salla.onReady === 'function') { clearInterval(i); salla.onReady(ok); }
+        else if (++t > 200) { clearInterval(i); ko(); }
+      }, 50);
+      setTimeout(ko, 15000);
+    });
     function fetchPage(n) {                             /* walks forward from the last known page */
       var p = { source: 'categories', source_value: [catId], per_page: PER_PAGE };
       if (cur[n - 1] === undefined) {
@@ -414,7 +421,7 @@
     }
     function show(n, push) {
       grid.setAttribute('aria-busy', 'true');
-      return fetchPage(n).then(function (items) {
+      return ready.then(function () { return fetchPage(n); }).then(function (items) {
         if (!items.length && n > 1) return show(1, push);
         var el = document.createElement('salla-products-list');
         el.setAttribute('source', 'selected');
@@ -444,14 +451,8 @@
     window.addEventListener('popstate', function () { show(pageFromUrl(), false); });
     show(pageFromUrl(), false);
   }
-  if (FLAGS.catPaging) {
-    var cpt = 0, cpi = setInterval(function () {
-      if (window.salla && typeof salla.onReady === 'function') {
-        clearInterval(cpi);
-        salla.onReady(function () { onReady(catPaging); });
-      } else if (++cpt > 100) clearInterval(cpi);
-    }, 50);
-  }
+  /* runs as soon as the page HTML is parsed, before the 13 lists start loading */
+  if (FLAGS.catPaging) onReady(catPaging);
 
   /* ---- 7) one customer-service button ----
      Today: the Atmet launcher (bottom-left) plus its greeting bubble that sits
