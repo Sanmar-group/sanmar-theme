@@ -397,10 +397,9 @@
       x.searchParams.set('q', q);
       history.replaceState(history.state, '', x);
     }
-    function use(q, force) {
+    function use(q) {
       setQ(q);
       return listP.then(function (L) {
-        if (!force && !asked()) return null;          /* it will ask with the new word by itself */
         L.style.minHeight = Math.max(L.getBoundingClientRect().height, window.innerHeight) + 'px'; /* no jump while it reloads */
         return (L.componentOnReady ? L.componentOnReady() : Promise.resolve()).then(function () {
           return L.reload ? L.reload() : null;
@@ -417,12 +416,12 @@
     if (early) setQ(qc);                              /* before the list asks: no second request */
     whenSalla().then(function () {
       return count(qc).then(function (n) {
-        if (n) return qc !== q0 && !early ? use(qc, true) : (early ? use(qc, false) : null);
+        if (n) return qc !== q0 && !early ? use(qc) : null; /* early: the list already uses the new word */
         var vs = variants(qc), k = 0;
         function next() {
           if (k >= vs.length) return null;
           var v = vs[k++];
-          return count(v).then(function (m) { return m ? use(v, true) : next(); });
+          return count(v).then(function (m) { return m ? use(v) : next(); });
         }
         return next();
       });
