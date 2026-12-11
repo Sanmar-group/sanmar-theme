@@ -1,0 +1,46 @@
+/* ---------- PART D — switch «ui»: Sanmar 2027 storefront layer (trust strip, spec card,
+   assurance + wholesale box). Same one-word switch as parts A and C:
+   «@media not all» = OFF (as shipped), «@media all» = ON. custom.js part 7 reads --snm-ui
+   and builds the elements only when this is on. Everything uses the theme's own colour
+   (--color-primary) and font; no image, no web font, no external file. ---------- */
+@media not all {
+  :root { --snm-ui: 1; }
+
+  /* trust strip under the header (home page) — fixed height, so nothing below moves */
+  .snm-trust { background: #f4fbfc; border-block: 1px solid #e3f3f6; }
+  .snm-trust__in { max-width: 1280px; margin: 0 auto; padding: 0 16px; height: 56px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .snm-trust__in::-webkit-scrollbar { display: none; }
+  .snm-trust__i { flex: 0 0 auto; scroll-snap-align: start; display: flex; align-items: center; gap: 8px;
+    font-size: 13.5px; font-weight: 600; color: #12333a; text-decoration: none; white-space: nowrap; }
+  .snm-trust__i small { display: block; font-weight: 400; font-size: 12px; color: #4b6b72; }
+  .snm-trust__ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+    background: #fff; color: var(--color-primary, #1aa6b7); box-shadow: 0 1px 0 #dcecef; flex: none; }
+  .snm-trust__ic svg { width: 19px; height: 19px; }
+  a.snm-trust__i:hover span, a.snm-trust__i:focus-visible span { text-decoration: underline; }
+  @media (max-width: 767px) {
+    .snm-trust__in { height: 52px; justify-content: flex-start; gap: 18px; }
+    .snm-trust__i small { display: none; }
+  }
+
+  /* spec card (product page) — rows come from the product's own description */
+  .snm-spec { margin: 14px 0 4px; border: 1px solid #e6eef0; border-radius: 12px; overflow: hidden; }
+  .snm-spec h2 { margin: 0; padding: 10px 14px; font-size: 14px; font-weight: 700; background: #f6fafb; color: #12333a; }
+  .snm-spec dl { margin: 0; display: grid; grid-template-columns: minmax(88px, 34%) 1fr; }
+  .snm-spec dt, .snm-spec dd { margin: 0; padding: 8px 14px; font-size: 13.5px; border-top: 1px solid #eef3f4; }
+  .snm-spec dt { color: #5a7479; }
+  .snm-spec dd { color: #12333a; font-weight: 600; }
+
+  /* assurance + wholesale box (under the buy button) */
+  .snm-assure { margin-top: 12px; border: 1px solid #e6eef0; border-radius: 12px; padding: 4px 14px; background: #fff; }
+  .snm-assure__r { display: flex; align-items: center; gap: 10px; padding: 9px 0; font-size: 13.5px; color: #12333a; }
+  .snm-assure__r + .snm-assure__r { border-top: 1px dashed #e3ecee; }
+  .snm-assure__r svg { width: 20px; height: 20px; flex: none; color: var(--color-primary, #1aa6b7); }
+  .snm-assure__r b { font-weight: 700; }
+  .snm-wholesale { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+    margin: 6px 0 10px; min-height: 44px; border-radius: 10px; border: 1.5px solid #12333a;
+    color: #12333a; background: #fff; font-weight: 700; font-size: 14px; text-decoration: none; }
+  .snm-wholesale:hover, .snm-wholesale:focus-visible { background: #12333a; color: #fff; }
+  .snm-wholesale svg { width: 18px; height: 18px; }
+}
