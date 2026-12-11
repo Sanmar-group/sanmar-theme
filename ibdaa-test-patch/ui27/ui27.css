@@ -6,9 +6,16 @@
 @media not all {
   :root { --snm-ui: 1; }
 
-  /* trust strip under the header (home page) — fixed height, so nothing below moves */
-  .snm-trust { background: #f4fbfc; border-block: 1px solid #e3f3f6; }
-  .snm-trust__in { max-width: 1280px; margin: 0 auto; padding: 0 16px; height: 56px;
+  /* trust strip under the header (home + category) — its room is reserved from the first paint
+     (custom.js is deferred), and the strip is placed into that room, so nothing below moves */
+  body.index #main-content, body.product-index #main-content { position: relative; padding-top: 56px; }
+  .snm-trust { position: absolute; top: 0; left: 0; right: 0; height: 56px;
+    box-sizing: border-box; background: #f4fbfc; border-block: 1px solid #e3f3f6; }
+  @media (max-width: 767px) {
+    body.index #main-content, body.product-index #main-content { padding-top: 52px; }
+    .snm-trust { height: 52px; }
+  }
+  .snm-trust__in { max-width: 1280px; margin: 0 auto; padding: 0 16px; height: 100%;
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
     overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
   .snm-trust__in::-webkit-scrollbar { display: none; }
@@ -20,7 +27,7 @@
   .snm-trust__ic svg { width: 19px; height: 19px; }
   a.snm-trust__i:hover span, a.snm-trust__i:focus-visible span { text-decoration: underline; }
   @media (max-width: 767px) {
-    .snm-trust__in { height: 52px; justify-content: flex-start; gap: 18px; }
+      .snm-trust__in { justify-content: flex-start; gap: 18px; }
     .snm-trust__i small { display: none; }
   }
 
